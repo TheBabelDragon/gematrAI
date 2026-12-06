@@ -1,5 +1,5 @@
 {
-  "buildId": "20261129T144229Z",
+  "buildId": "20261206T145048Z",
   "valuesBase": "./corpus/generated/values/",
   "phrasesBase": "./corpus/generated/phrases/",
   "bucketSize": 100,
@@ -17,12 +17,12 @@
     "indexed_term_slots": 40,
     "terms_per_system": {
       "hebrew-standard": 11,
+      "english-reduction": 2,
       "hebrew-katan": 11,
-      "english-ordinal": 2,
       "hebrew-gadol": 11,
       "english-pythagorean": 2,
-      "english-reduction": 2,
-      "greek-isopsephy": 1
+      "greek-isopsephy": 1,
+      "english-ordinal": 2
     },
     "token_occurrences": 49,
     "phrases": 36,
