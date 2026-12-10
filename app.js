@@ -42,7 +42,7 @@ initEngine('../wasm/')
       resultsEl.innerHTML =
         '<div class="empty-state">WASM engine failed to load — no silent JS fallback.<br>' +
         '<span style="font-size:0.75rem;opacity:0.8">' +
-        msg.replace(/&/g, '&').replace(/</g, '<') +
+        msg.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
         '</span></div>';
     }
   });
