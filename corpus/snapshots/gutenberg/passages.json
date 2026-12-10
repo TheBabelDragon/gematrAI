@@ -1,0 +1,22 @@
+[
+  {
+    "gutenberg_id": "local-pg-demo-1",
+    "title": "Demo Public Domain Passage",
+    "author": "Public Domain Sample",
+    "ref": "PG-Demo 1",
+    "text": "thirty three lights shine in the night",
+    "license": "Public Domain",
+    "url": "",
+    "notes": "Pinned offline fixture for multi-source engine tests."
+  },
+  {
+    "gutenberg_id": "local-pg-demo-2",
+    "title": "Demo Public Domain Passage",
+    "author": "Public Domain Sample",
+    "ref": "PG-Demo 2",
+    "text": "love and light",
+    "license": "Public Domain",
+    "url": "",
+    "notes": "Pinned offline fixture."
+  }
+]

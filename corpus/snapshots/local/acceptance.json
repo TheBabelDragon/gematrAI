@@ -1,0 +1,43 @@
+[
+  {
+    "ref": "acceptance-thirty-three",
+    "book": "Acceptance",
+    "language": "en",
+    "text_original": "thirty three",
+    "license": "Public Domain",
+    "kind": "local",
+    "notes": "Deterministic acceptance phrase: English Reduction must index as 66 via normal pipeline."
+  },
+  {
+    "ref": "acceptance-hebrew-life",
+    "book": "Acceptance",
+    "language": "he",
+    "text_original": "חי",
+    "license": "Public Domain",
+    "kind": "local"
+  },
+  {
+    "ref": "acceptance-greek-logos",
+    "book": "Acceptance",
+    "language": "el",
+    "text_original": "λόγος",
+    "license": "Public Domain",
+    "kind": "local"
+  },
+  {
+    "ref": "acceptance-duplicate-a",
+    "book": "Acceptance",
+    "language": "en",
+    "text_original": "light",
+    "license": "Public Domain",
+    "kind": "local"
+  },
+  {
+    "ref": "acceptance-duplicate-b",
+    "book": "Acceptance",
+    "language": "en",
+    "text_original": "light",
+    "license": "Public Domain",
+    "kind": "local"
+  }
+]
