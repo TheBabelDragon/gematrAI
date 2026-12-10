@@ -175,6 +175,7 @@ export function createLookup(fetchImpl, cache = new Map()) {
       return null;
     };
 
+    // Low pack is authoritative for values 0–99 when present.
     if (value <= 99 && manifest.lowValuesUrl) {
       const r = await tryPack(manifest.lowValuesUrl, '__low__');
       if (r && r.outcome === LookupOutcome.MATCHES) return r;
@@ -186,10 +187,15 @@ export function createLookup(fetchImpl, cache = new Map()) {
         return r;
       }
       if (r && r._packOk) {
+        // Low present and empty → definitive miss; do not consult mid/shard.
         return { outcome: LookupOutcome.EMPTY, hits: [] };
       }
+      // Low missing (404) → fall through to mid, then shard.
     }
 
+    // Mid pack is authoritative for values 100–999 when present.
+    // For values <= 99 we only reach here when low was missing; an empty mid
+    // must not short-circuit — continue to the shard as last resort.
     if (value <= 999 && manifest.midValuesUrl) {
       const r = await tryPack(manifest.midValuesUrl, '__mid__');
       if (r && r.outcome === LookupOutcome.MATCHES) return r;
@@ -200,12 +206,14 @@ export function createLookup(fetchImpl, cache = new Map()) {
       ) {
         return r;
       }
-      if (r && r._packOk) {
+      if (r && r._packOk && value > 99) {
+        // Mid is primary for 100–999 and is empty → definitive miss.
         return { outcome: LookupOutcome.EMPTY, hits: [] };
       }
+      // value <= 99 with empty/missing mid, or mid missing for higher values → shard.
     }
 
-    // Shard path for values outside low/mid coverage or when packs missing
+    // Shard path for values outside low/mid coverage or when preferred packs missing
     const size = manifest.bucketSize || 100;
     const lo = Math.floor(value / size) * size;
     const b =

@@ -131,11 +131,7 @@ await checkAsync('network exception', async () => {
 
 await checkAsync('malformed JSON', async () => {
   const map = {
-    './corpus/generated/values_low.json': {
-      status: 200,
-      body: null,
-      invalidJson: true,
-    },
+    './corpus/generated/values_low.json': { status: 200, body: null, invalidJson: true },
   };
   const { lookupValue } = createLookup(makeFetch(map));
   const r = await lookupValue('hebrew-standard', 18, manifest);
@@ -201,6 +197,57 @@ await checkAsync('HTTP 404 on low pack falls through to mid', async () => {
   );
   assert.notEqual(r.outcome, LookupOutcome.FETCH_ERROR, '404 low must not surface as FETCH_ERROR');
   assert.notEqual(r.outcome, LookupOutcome.INVALID_ARTIFACT);
+});
+
+await checkAsync('low 404 + empty mid falls through to shard (value<=99)', async () => {
+  // Regression: previously a valid mid pack with no entry for value 18 returned
+  // EMPTY and never consulted the shard. When low is missing, empty mid must
+  // continue to the shard path.
+  const emptyMid = { 'hebrew-standard': {} }; // valid pack shape, no value 18
+  const shardBody = {
+    '18': [{ t: 'חי', s: 'חי', c: 3, kinds: ['tower'] }],
+  };
+  const map = {
+    './corpus/generated/values_low.json': { status: 404, body: null },
+    './corpus/generated/values_mid.json': { status: 200, body: emptyMid },
+    './corpus/generated/values/hebrew-standard/0000-0099.json': {
+      status: 200,
+      body: shardBody,
+    },
+  };
+  const { lookupValue } = createLookup(makeFetch(map));
+  const r = await lookupValue('hebrew-standard', 18, {
+    bucketSize: 100,
+    lowValuesUrl: './corpus/generated/values_low.json',
+    midValuesUrl: './corpus/generated/values_mid.json',
+    valuesBase: './corpus/generated/values/',
+  });
+  assert.equal(
+    r.outcome,
+    LookupOutcome.MATCHES,
+    'expected MATCHES from shard after low 404 + empty mid; got ' + r.outcome
+  );
+  assert.ok(r.hits.some((h) => (h.t || h.s) === 'חי'));
+});
+
+await checkAsync('mid empty is definitive EMPTY for value 100-999', async () => {
+  // When mid is primary (value > 99) and present but empty, do not fall to shard.
+  const emptyMid = { 'hebrew-standard': {} };
+  const map = {
+    './corpus/generated/values_mid.json': { status: 200, body: emptyMid },
+    './corpus/generated/values/hebrew-standard/0100-0199.json': {
+      status: 200,
+      body: { '150': [{ t: 'ghost', s: 'ghost', c: 1 }] },
+    },
+  };
+  const { lookupValue } = createLookup(makeFetch(map));
+  const r = await lookupValue('hebrew-standard', 150, {
+    bucketSize: 100,
+    midValuesUrl: './corpus/generated/values_mid.json',
+    valuesBase: './corpus/generated/values/',
+  });
+  assert.equal(r.outcome, LookupOutcome.EMPTY, 'mid primary empty must be EMPTY, not shard');
+  assert.equal(r.hits.length, 0);
 });
 
 await checkAsync('missing low and mid packs fall through to shard path', async () => {
