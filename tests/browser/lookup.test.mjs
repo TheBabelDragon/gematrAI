@@ -131,7 +131,11 @@ await checkAsync('network exception', async () => {
 
 await checkAsync('malformed JSON', async () => {
   const map = {
-    './corpus/generated/values_low.json': { status: 200, body: null, invalidJson: true },
+    './corpus/generated/values_low.json': {
+      status: 200,
+      body: null,
+      invalidJson: true,
+    },
   };
   const { lookupValue } = createLookup(makeFetch(map));
   const r = await lookupValue('hebrew-standard', 18, manifest);
@@ -177,17 +181,22 @@ await checkAsync('provenance labels from kinds', async () => {
 });
 
 await checkAsync('HTTP 404 on low pack falls through to mid', async () => {
-  // Value 18 only lives in low pack in fixtures; mid may or may not have it.
-  // When low is missing, lookup must continue (not hard-fail) so mid/shard can answer.
+  // When low is missing, lookup continues to mid then (if still unresolved) shard.
+  // Mock mid + a 404 shard so the path is fully defined and never throws network.
   const map = {
     './corpus/generated/values_low.json': { status: 404, body: null },
     './corpus/generated/values_mid.json': { status: 200, body: mid },
+    './corpus/generated/values/hebrew-standard/0000-0099.json': {
+      status: 404,
+      body: null,
+    },
   };
   const { lookupValue } = createLookup(makeFetch(map));
   const r = await lookupValue('hebrew-standard', 18, {
     ...manifest,
     lowValuesUrl: './corpus/generated/values_low.json',
     midValuesUrl: './corpus/generated/values_mid.json',
+    valuesBase: './corpus/generated/values/',
   });
   assert.ok(
     r.outcome === LookupOutcome.EMPTY ||
