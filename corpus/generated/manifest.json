@@ -1,0 +1,48 @@
+{
+  "buildId": "20261206T145048Z",
+  "valuesBase": "./corpus/generated/values/",
+  "phrasesBase": "./corpus/generated/phrases/",
+  "bucketSize": 100,
+  "systems": [
+    "english-ordinal",
+    "english-pythagorean",
+    "english-reduction",
+    "greek-isopsephy",
+    "hebrew-gadol",
+    "hebrew-katan",
+    "hebrew-standard"
+  ],
+  "stats": {
+    "unique_terms": 14,
+    "indexed_term_slots": 40,
+    "terms_per_system": {
+      "hebrew-standard": 11,
+      "english-reduction": 2,
+      "hebrew-katan": 11,
+      "hebrew-gadol": 11,
+      "english-pythagorean": 2,
+      "greek-isopsephy": 1,
+      "english-ordinal": 2
+    },
+    "token_occurrences": 49,
+    "phrases": 36,
+    "indexed_values": {
+      "hebrew-standard": 11,
+      "hebrew-gadol": 11,
+      "hebrew-katan": 6,
+      "english-ordinal": 2,
+      "english-reduction": 2,
+      "english-pythagorean": 2,
+      "greek-isopsephy": 1
+    },
+    "n_books": 2,
+    "segments": 5,
+    "texts": 2
+  },
+  "tower": "0.2",
+  "name": "gematrAI Corpus Tower",
+  "exhaustive": false,
+  "disclaimer": "Gematria values are computed by gematrAI from selected text segments. Numerical equivalence does not establish semantic, theological, historical, or causal relationships.",
+  "lowValuesUrl": "./corpus/generated/values_low.json",
+  "midValuesUrl": "./corpus/generated/values_mid.json"
+}

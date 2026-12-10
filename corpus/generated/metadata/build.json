@@ -1,0 +1,34 @@
+{
+  "tower": "0.2",
+  "name": "gematrAI Corpus Tower",
+  "source": "fixtures+local",
+  "scope": [
+    "fixtures"
+  ],
+  "build": "20261206T145048Z",
+  "builtAt": "2026-12-06T14:50:48.423835+00:00",
+  "systems": [
+    "english-ordinal",
+    "english-pythagorean",
+    "english-reduction",
+    "greek-isopsephy",
+    "hebrew-gadol",
+    "hebrew-katan",
+    "hebrew-standard"
+  ],
+  "stats": {
+    "segments": 5,
+    "unique_tokens": 14,
+    "token_occurrences": 49,
+    "n_books": 2,
+    "books": [
+      "Fixture",
+      "Genesis"
+    ]
+  },
+  "disclaimer": "Gematria values are computed by gematrAI from selected text segments. Numerical equivalence does not establish semantic, theological, historical, or causal relationships.",
+  "sefaria": {
+    "docs": "https://developers.sefaria.org/reference/get-v3-texts",
+    "export": "https://github.com/Sefaria/Sefaria-Export"
+  }
+}
