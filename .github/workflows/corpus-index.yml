@@ -34,11 +34,11 @@ jobs:
       - name: Legacy corpus tests
         run: python3 scripts/tests/test_corpus.py -v
 
+      - name: Full offline pipeline (before index tests)
+        run: python3 scripts/corpus/build_corpus_index.py
+
       - name: Corpus-to-index tests
         run: python3 scripts/tests/test_corpus_index.py -v
-
-      - name: Full offline pipeline
-        run: python3 scripts/corpus/build_corpus_index.py
 
       - name: Deterministic rebuild comparison
         run: |
