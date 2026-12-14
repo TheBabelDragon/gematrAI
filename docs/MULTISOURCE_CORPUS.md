@@ -66,3 +66,16 @@ CI workflow: `.github/workflows/multisource-corpus.yml` (foundation tests, offli
 2. Register in `discover_adapters` and `ADAPTER_ORDER`.
 3. Pin offline snapshot under `corpus/snapshots/<id>/`.
 4. Document license; extend tests.
+
+## Artifact policy
+
+Checked-in under `corpus/generated/`:
+
+| File | Policy |
+|------|--------|
+| `multisource_manifest.json` | **Committed** reference: deterministic, no timestamps, five source-stat entries |
+| `multisource_segments.json` | **Committed** reference: 17 fixture segments matching current snapshots |
+
+Both files must match `python3 scripts/corpus/build_multisource.py` output byte-for-byte. `TestCommittedArtifacts` enforces this. Do not hand-edit them; regenerate with the builder after snapshot changes.
+
+Tower artifacts (`manifest.json`, `values/`, etc.) remain separate and are produced by `build_tower.py`, not this multi-source path.
