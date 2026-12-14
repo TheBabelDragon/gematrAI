@@ -64,8 +64,6 @@ class TestCanonicalRecord(unittest.TestCase):
         self.assertEqual(validate_canonical_record(r), "missing_license")
 
     def test_original_preserved(self):
-        original = "\u05d1\u05bc\u05b0\u05e8\u05b5\u05d0\u05e9\u05c1\u05b4\u05d1\u05c7\u05d9\u05ea"
-        # use real Hebrew with niqqud from source
         original = "\u05d1\u05bc\u05b0\u05e8\u05b5\u05d0\u05e9\u05c1\u05b4\u05d9\u05ea"
         r = CanonicalRecord(
             record_id="", original_text=original,
@@ -309,6 +307,71 @@ class TestReproducibleArtifacts(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertFalse(seg.exists())
             self.assertFalse(man.exists())
+
+
+class TestCommittedArtifacts(unittest.TestCase):
+    """Committed manifest must match a fresh offline build (segments are build-only)."""
+
+    def test_committed_manifest_matches_fresh_build(self):
+        import subprocess
+
+        committed_manifest = ROOT / "corpus" / "generated" / "multisource_manifest.json"
+        self.assertTrue(committed_manifest.is_file(), "committed manifest missing")
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "corpus" / "build_multisource.py"),
+                    "--segments-out", str(out / "segments.json"),
+                    "--manifest-out", str(out / "manifest.json"),
+                ],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(
+                committed_manifest.read_bytes(),
+                (out / "manifest.json").read_bytes(),
+                "committed multisource_manifest.json differs from fresh build",
+            )
+
+    def test_committed_manifest_schema_and_counts(self):
+        path = ROOT / "corpus" / "generated" / "multisource_manifest.json"
+        man = json.loads(path.read_text(encoding="utf-8"))
+        self.assertNotIn("generated_at", man)
+        self.assertEqual(len(man["sources"]), 5)
+        self.assertEqual([s["source_id"] for s in man["sources"]], list(ADAPTER_ORDER))
+        for s in man["sources"]:
+            self.assertEqual(s["status"], "ok")
+            self.assertGreater(s["record_count"], 0)
+        summary = man["summary"]
+        self.assertEqual(summary["total_records"], 17)
+        self.assertEqual(summary["total_segments"], 17)
+        self.assertEqual(summary["rejected_total"], 0)
+        self.assertFalse(summary["exhaustive"])
+        per = summary["per_source"]
+        for s in man["sources"]:
+            self.assertEqual(per[s["source_id"]], s["record_count"])
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            import subprocess
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "corpus" / "build_multisource.py"),
+                    "--segments-out", str(out / "segments.json"),
+                    "--manifest-out", str(out / "manifest.json"),
+                ],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            segs = json.loads((out / "segments.json").read_text())
+            self.assertEqual(len(segs), summary["total_records"])
 
 
 class TestProvenance(unittest.TestCase):
