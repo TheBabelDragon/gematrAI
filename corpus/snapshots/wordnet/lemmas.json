@@ -1,0 +1,7 @@
+[
+  {"lemma": "love", "pos": "n", "synset": "love.n.01", "definition": "a strong positive emotion of regard and affection", "license": "WordNet 3.0 License"},
+  {"lemma": "light", "pos": "n", "synset": "light.n.01", "definition": "electromagnetic radiation that can produce a visual sensation", "license": "WordNet 3.0 License"},
+  {"lemma": "truth", "pos": "n", "synset": "truth.n.01", "definition": "a fact that has been verified", "license": "WordNet 3.0 License"},
+  {"lemma": "peace", "pos": "n", "synset": "peace.n.01", "definition": "the state prevailing during the absence of war", "license": "WordNet 3.0 License"},
+  {"lemma": "word", "pos": "n", "synset": "word.n.01", "definition": "a unit of language", "license": "WordNet 3.0 License"}
+]

@@ -17,7 +17,9 @@ Progressively expanding, **non-user-editable** textual/gematria corpus for gemat
 
 ## Source
 
-Initial provider: **[Sefaria](https://www.sefaria.org)**  
+Multi-source adapters (Sefaria, WordNet, Gutenberg, Greek, local). See [docs/MULTISOURCE_CORPUS.md](../docs/MULTISOURCE_CORPUS.md).
+
+Initial Hebrew provider: **[Sefaria](https://www.sefaria.org)**  
 - Export: https://github.com/Sefaria/Sefaria-Export  
 - Preferred version: *Tanach with Text Only* (Public Domain)
 

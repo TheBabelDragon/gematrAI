@@ -1,0 +1,21 @@
+[
+  {
+    "ref": "John 1:1 (sample)",
+    "book": "John",
+    "work": "Gospel of John (sample)",
+    "language": "el",
+    "text_original": "Ἐν ἀρχῇ ἦν ὁ λόγος",
+    "license": "Public Domain",
+    "attribution": "Pinned polytonic Greek sample",
+    "kind": "text"
+  },
+  {
+    "ref": "Test EL logos",
+    "book": "Fixture",
+    "work": "Fixture",
+    "language": "el",
+    "text_original": "λόγος",
+    "license": "Public Domain",
+    "kind": "fixture"
+  }
+]
