@@ -1,0 +1,109 @@
+name: Multi-source corpus validation
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "scripts/corpus/**"
+      - "scripts/tests/test_multisource.py"
+      - "scripts/tests/test_corpus.py"
+      - "corpus/snapshots/**"
+      - "docs/MULTISOURCE_CORPUS.md"
+      - ".github/workflows/multisource-corpus.yml"
+  pull_request:
+    paths:
+      - "scripts/corpus/**"
+      - "scripts/tests/test_multisource.py"
+      - "scripts/tests/test_corpus.py"
+      - "corpus/snapshots/**"
+      - "docs/MULTISOURCE_CORPUS.md"
+      - ".github/workflows/multisource-corpus.yml"
+  workflow_dispatch:
+
+jobs:
+  corpus-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Multi-source foundation tests
+        run: python3 scripts/tests/test_multisource.py -v
+
+      - name: Legacy corpus tests
+        run: python3 scripts/tests/test_corpus.py -v
+
+      - name: Offline multi-source ingestion
+        run: python3 scripts/corpus/build_multisource.py
+
+      - name: Deterministic rebuild comparison
+        run: |
+          set -euo pipefail
+          TMP=$(mktemp -d)
+          python3 scripts/corpus/build_multisource.py \
+            --segments-out "$TMP/a_segments.json" \
+            --manifest-out "$TMP/a_manifest.json"
+          python3 scripts/corpus/build_multisource.py \
+            --segments-out "$TMP/b_segments.json" \
+            --manifest-out "$TMP/b_manifest.json"
+          cmp "$TMP/a_segments.json" "$TMP/b_segments.json"
+          cmp "$TMP/a_manifest.json" "$TMP/b_manifest.json"
+          python3 - "$TMP" <<'PY'
+          import json, pathlib, sys
+          tmp = pathlib.Path(sys.argv[1])
+          segs = json.loads((tmp / "a_segments.json").read_text())
+          man = json.loads((tmp / "a_manifest.json").read_text())
+          assert "generated_at" not in man, "manifest must not include wall-clock generated_at"
+          assert man["summary"]["total_records"] == len(segs)
+          assert man["summary"]["total_segments"] == len(segs)
+          assert len(man["sources"]) == 5
+          assert man["exhaustive"] is False
+          print("artifact consistency ok", len(segs), "segments")
+          PY
+
+      - name: Fail closed on missing source
+        run: |
+          set -euo pipefail
+          TMP=$(mktemp -d)
+          mkdir -p "$TMP/snapshots"/{sefaria,wordnet,gutenberg,greek,local}
+          if python3 scripts/corpus/build_multisource.py \
+              --snapshots "$TMP/snapshots" \
+              --segments-out "$TMP/segments.json" \
+              --manifest-out "$TMP/manifest.json"; then
+            echo "expected build failure for missing snapshots" >&2
+            exit 1
+          fi
+          test ! -f "$TMP/segments.json"
+          test ! -f "$TMP/manifest.json"
+          echo "fail-closed ok"
+
+  rust-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Format check
+        working-directory: rust
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        working-directory: rust
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test workspace
+        working-directory: rust
+        run: cargo test --workspace
