@@ -254,3 +254,39 @@ class CorpusAdapter:
     def _read_json(self, path: Path) -> Any:
         text = path.read_text(encoding="utf-8")
         return json.loads(text)
+
+
+def validate_canonical_record(record: "CanonicalRecord") -> Optional[str]:
+    """Return error string if record fails contract; None if valid.
+
+    Does not silently repair invalid provenance.
+    """
+    if not record.source_id or not str(record.source_id).strip():
+        return "missing_source_id"
+    if not record.original_text or not str(record.original_text).strip():
+        return "empty_original_text"
+    if not record.language or record.language not in LANGUAGE_CODES:
+        return f"invalid_language:{record.language!r}"
+    if not record.script or record.script not in SCRIPT_CODES:
+        return f"invalid_script:{record.script!r}"
+    if not record.license or not str(record.license).strip():
+        return "missing_license"
+    if not record.attribution or not str(record.attribution).strip():
+        return "missing_attribution"
+    if not record.content_hash or len(record.content_hash) < 8:
+        return "invalid_content_hash"
+    if not record.record_id or not record.record_id.startswith(f"{record.source_id}:"):
+        return "invalid_record_id"
+    expected = stable_content_hash(
+        record.source_id,
+        record.passage_ref,
+        record.original_text,
+        record.source_document,
+    )
+    if record.content_hash != expected:
+        return "content_hash_mismatch"
+    if record.normalized_text is None:
+        return "missing_normalized_text"
+    if not record.record_version:
+        return "missing_record_version"
+    return None
