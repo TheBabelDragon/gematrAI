@@ -1,23 +1,117 @@
 {
-  "generated_at": "2026-12-14T08:17:16Z",
+  "adapter_order": [
+    "sefaria",
+    "wordnet",
+    "gutenberg",
+    "greek",
+    "local"
+  ],
+  "disclaimer": "Coverage is partial. Numerical equivalence is a property of the chosen mapping only; it does not establish semantic, theological, or causal relationships.",
   "engine": "multisource-corpus-v0.1",
   "exhaustive": false,
-  "adapter_order": ["sefaria", "wordnet", "gutenberg", "greek", "local"],
-  "summary": {
-    "total_records": 17,
-    "total_segments": 17,
-    "per_source": {
-      "sefaria": 3,
-      "wordnet": 5,
-      "gutenberg": 2,
-      "greek": 2,
-      "local": 5
+  "sources": [
+    {
+      "attribution": "Sefaria.org — https://www.sefaria.org ; Export: https://github.com/Sefaria/Sefaria-Export",
+      "available": true,
+      "duplicates_reported_globally": 0,
+      "error": "",
+      "languages": [
+        "he"
+      ],
+      "license": "Public Domain (Tanach text-only exports) / source-specific",
+      "name": "Sefaria",
+      "record_count": 3,
+      "rejected": [],
+      "rejected_count": 0,
+      "source_id": "sefaria",
+      "status": "ok",
+      "version": "snapshot-v0.1"
     },
-    "rejected_total": 0,
-    "missing_snapshots": [],
+    {
+      "attribution": "Princeton University WordNet — https://wordnet.princeton.edu",
+      "available": true,
+      "duplicates_reported_globally": 0,
+      "error": "",
+      "languages": [
+        "en"
+      ],
+      "license": "WordNet 3.0 License (Princeton University) — see LICENSE in snapshot",
+      "name": "WordNet",
+      "record_count": 5,
+      "rejected": [],
+      "rejected_count": 0,
+      "source_id": "wordnet",
+      "status": "ok",
+      "version": "snapshot-v0.1"
+    },
+    {
+      "attribution": "Project Gutenberg — https://www.gutenberg.org",
+      "available": true,
+      "duplicates_reported_globally": 0,
+      "error": "",
+      "languages": [
+        "en"
+      ],
+      "license": "Public Domain (US) — verify each work; see snapshot metadata",
+      "name": "Project Gutenberg",
+      "record_count": 2,
+      "rejected": [],
+      "rejected_count": 0,
+      "source_id": "gutenberg",
+      "status": "ok",
+      "version": "snapshot-v0.1"
+    },
+    {
+      "attribution": "Pinned Greek text snapshot (polytonic preserved)",
+      "available": true,
+      "duplicates_reported_globally": 0,
+      "error": "",
+      "languages": [
+        "el"
+      ],
+      "license": "Public Domain / source-specific — see snapshot metadata",
+      "name": "Greek corpus",
+      "record_count": 2,
+      "rejected": [],
+      "rejected_count": 0,
+      "source_id": "greek",
+      "status": "ok",
+      "version": "snapshot-v0.1"
+    },
+    {
+      "attribution": "Local / user-supplied imports",
+      "available": true,
+      "duplicates_reported_globally": 0,
+      "error": "",
+      "languages": [
+        "el",
+        "en",
+        "he"
+      ],
+      "license": "As declared per record (user-supplied)",
+      "name": "Local corpus",
+      "record_count": 5,
+      "rejected": [],
+      "rejected_count": 0,
+      "source_id": "local",
+      "status": "ok",
+      "version": "snapshot-v0.1"
+    }
+  ],
+  "summary": {
+    "errored_sources": [],
     "exhaustive": false,
-    "record_version": "1.1"
-  },
-  "sources": [],
-  "disclaimer": "Coverage is partial. Numerical equivalence is a property of the chosen mapping only; it does not establish semantic, theological, or causal relationships."
+    "missing_snapshots": [],
+    "per_source": {
+      "greek": 2,
+      "gutenberg": 2,
+      "local": 5,
+      "sefaria": 3,
+      "wordnet": 5
+    },
+    "record_version": "1.1",
+    "rejected_total": 0,
+    "total_records": 17,
+    "total_segments": 17
+  }
 }
