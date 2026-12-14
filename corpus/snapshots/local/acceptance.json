@@ -39,5 +39,14 @@
     "text_original": "light",
     "license": "Public Domain",
     "kind": "local"
+  },
+  {
+    "ref": "acceptance-nothingness",
+    "book": "Acceptance",
+    "language": "en",
+    "text_original": "nothingness",
+    "license": "Public Domain",
+    "kind": "local",
+    "notes": "English Ordinal 144 — reverse-index acceptance vector"
   }
 ]

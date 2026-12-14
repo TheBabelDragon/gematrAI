@@ -1,0 +1,67 @@
+name: Corpus-to-index validation
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "scripts/corpus/**"
+      - "scripts/tests/**"
+      - "corpus/**"
+      - "js/lookup_core.js"
+      - ".github/workflows/corpus-index.yml"
+  pull_request:
+    paths:
+      - "scripts/corpus/**"
+      - "scripts/tests/**"
+      - "corpus/**"
+      - "js/lookup_core.js"
+      - ".github/workflows/corpus-index.yml"
+  workflow_dispatch:
+
+jobs:
+  corpus-index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Multi-source foundation tests
+        run: python3 scripts/tests/test_multisource.py -v
+
+      - name: Legacy corpus tests
+        run: python3 scripts/tests/test_corpus.py -v
+
+      - name: Full offline pipeline (before index tests)
+        run: python3 scripts/corpus/build_corpus_index.py
+
+      - name: Corpus-to-index tests
+        run: python3 scripts/tests/test_corpus_index.py -v
+
+      - name: Deterministic rebuild comparison
+        run: |
+          set -euo pipefail
+          TMP=$(mktemp -d)
+          python3 scripts/corpus/build_corpus_index.py --out "$TMP/a" --segments-out "$TMP/a/segs.json"
+          python3 scripts/corpus/build_corpus_index.py --out "$TMP/b" --segments-out "$TMP/b/segs.json"
+          cmp "$TMP/a/manifest.json" "$TMP/b/manifest.json"
+          cmp "$TMP/a/values/english-ordinal/0100-0199.json" "$TMP/b/values/english-ordinal/0100-0199.json"
+          python3 - "$TMP" <<'PY'
+          import json, pathlib, sys
+          tmp = pathlib.Path(sys.argv[1])
+          mid = json.loads((tmp / "a" / "values_mid.json").read_text())
+          terms = [h["t"] for h in mid["english-ordinal"]["144"]]
+          assert "nothingness" in terms, terms
+          man = json.loads((tmp / "a" / "manifest.json").read_text())
+          assert man["exhaustive"] is False
+          print("EO 144 nothingness ok; systems", man["systems"])
+          PY
+
+      - name: Static site smoke (index artifacts present)
+        run: |
+          test -f corpus/generated/manifest.json
+          test -f corpus/generated/values_mid.json
+          test -d corpus/generated/values/english-ordinal
+          python3 -c "import json; m=json.load(open('corpus/generated/values_mid.json')); assert any(h['t']=='nothingness' for h in m['english-ordinal']['144'])"

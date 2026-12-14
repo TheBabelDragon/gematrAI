@@ -1,8 +1,69 @@
 {
-  "buildId": "20261213T203423Z",
-  "valuesBase": "./corpus/generated/values/",
-  "phrasesBase": "./corpus/generated/phrases/",
   "bucketSize": 100,
+  "buildId": "9a47ef4a202bb690",
+  "disclaimer": "Gematria values are computed by gematrAI from selected text segments. Numerical equivalence does not establish semantic, theological, historical, or causal relationships. Coverage is partial.",
+  "exhaustive": false,
+  "index_schema": "1.2",
+  "lowValuesUrl": "./corpus/generated/values_low.json",
+  "midValuesUrl": "./corpus/generated/values_mid.json",
+  "name": "gematrAI Corpus Tower",
+  "phrasesBase": "./corpus/generated/phrases/",
+  "sources": [
+    "greek",
+    "gutenberg",
+    "local",
+    "sefaria",
+    "wordnet"
+  ],
+  "stats": {
+    "books": [
+      "Acceptance",
+      "Demo Public Domain Passage",
+      "Fixture",
+      "Genesis",
+      "John",
+      "WordNet"
+    ],
+    "by_source_term_slots": {
+      "greek": 5,
+      "gutenberg": 30,
+      "local": 16,
+      "sefaria": 33,
+      "wordnet": 15
+    },
+    "index_schema": "1.2",
+    "indexed_term_slots": 83,
+    "indexed_values": {
+      "english-ordinal": 13,
+      "english-pythagorean": 12,
+      "english-reduction": 12,
+      "greek-isopsephy": 5,
+      "hebrew-gadol": 12,
+      "hebrew-katan": 7,
+      "hebrew-standard": 12
+    },
+    "n_books": 6,
+    "phrases": 64,
+    "segments": 18,
+    "sources": [
+      "greek",
+      "gutenberg",
+      "local",
+      "sefaria",
+      "wordnet"
+    ],
+    "terms_per_system": {
+      "english-ordinal": 14,
+      "english-pythagorean": 14,
+      "english-reduction": 14,
+      "greek-isopsephy": 5,
+      "hebrew-gadol": 12,
+      "hebrew-katan": 12,
+      "hebrew-standard": 12
+    },
+    "token_occurrences": 112,
+    "unique_terms": 31
+  },
   "systems": [
     "english-ordinal",
     "english-pythagorean",
@@ -12,37 +73,6 @@
     "hebrew-katan",
     "hebrew-standard"
   ],
-  "stats": {
-    "unique_terms": 14,
-    "indexed_term_slots": 40,
-    "terms_per_system": {
-      "english-pythagorean": 2,
-      "hebrew-standard": 11,
-      "hebrew-gadol": 11,
-      "hebrew-katan": 11,
-      "english-ordinal": 2,
-      "english-reduction": 2,
-      "greek-isopsephy": 1
-    },
-    "token_occurrences": 49,
-    "phrases": 36,
-    "indexed_values": {
-      "hebrew-standard": 11,
-      "hebrew-gadol": 11,
-      "hebrew-katan": 6,
-      "english-ordinal": 2,
-      "english-reduction": 2,
-      "english-pythagorean": 2,
-      "greek-isopsephy": 1
-    },
-    "n_books": 2,
-    "segments": 5,
-    "texts": 2
-  },
-  "tower": "0.2",
-  "name": "gematrAI Corpus Tower",
-  "exhaustive": false,
-  "disclaimer": "Gematria values are computed by gematrAI from selected text segments. Numerical equivalence does not establish semantic, theological, historical, or causal relationships.",
-  "lowValuesUrl": "./corpus/generated/values_low.json",
-  "midValuesUrl": "./corpus/generated/values_mid.json"
+  "tower": "0.3",
+  "valuesBase": "./corpus/generated/values/"
 }
