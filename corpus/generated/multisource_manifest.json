@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-14T08:17:16Z",
+  "engine": "multisource-corpus-v0.1",
+  "exhaustive": false,
+  "adapter_order": ["sefaria", "wordnet", "gutenberg", "greek", "local"],
+  "summary": {
+    "total_records": 17,
+    "total_segments": 17,
+    "per_source": {
+      "sefaria": 3,
+      "wordnet": 5,
+      "gutenberg": 2,
+      "greek": 2,
+      "local": 5
+    },
+    "rejected_total": 0,
+    "missing_snapshots": [],
+    "exhaustive": false,
+    "record_version": "1.1"
+  },
+  "sources": [],
+  "disclaimer": "Coverage is partial. Numerical equivalence is a property of the chosen mapping only; it does not establish semantic, theological, or causal relationships."
+}
