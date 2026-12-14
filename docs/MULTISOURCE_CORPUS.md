@@ -1,8 +1,8 @@
-# Multi-source Corpus Engine v0.1
+# Multi-source Corpus Engine
 
 GematrAI indexes text from **independent, licensed sources**. Sefaria remains supported but is not the exclusive provider.
 
-## Supported sources (v0.1)
+## Supported sources
 
 | Source ID   | Languages | License (summary)              | Snapshot path                    |
 |------------|-----------|--------------------------------|----------------------------------|
@@ -12,33 +12,51 @@ GematrAI indexes text from **independent, licensed sources**. Sefaria remains su
 | `greek`    | Greek     | PD / source-specific           | `corpus/snapshots/greek/`        |
 | `local`    | any       | User-declared per record       | `corpus/snapshots/local/`        |
 
-CI and default builds use **pinned local snapshots only**. No arbitrary network downloads.
+CI uses **pinned local snapshots only**. No arbitrary network downloads.
 
-**Coverage is partial.** Manifests set `exhaustive: false`. Do not claim full Tanakh, full WordNet, or full Gutenberg from these snapshots.
+**Coverage is partial.** Manifests set `exhaustive: false`.
 
-## Canonical record
+## Canonical record schema (v1.1)
 
-Each ingested unit is a versioned `CanonicalRecord`:
+| Field | Description |
+|-------|-------------|
+| `record_id` | `{source_id}:{content_hash}` |
+| `content_hash` | SHA-256 prefix of `source_id|source_document|passage_ref|original_text` (no timestamps) |
+| `original_text` | Exact source surface (never overwritten) |
+| `normalized_text` | Language-aware calculation form |
+| `language` / `script` | ISO 639-1 / ISO 15924 |
+| `source_id` / `source_version` | Adapter identity |
+| `license` / `attribution` / `source_url` | Provenance |
+| `tokenization` | Surface/normalized tokens |
+| `ingested_at` | Metadata only — excluded from fingerprints |
 
-- Stable `record_id` and `content_hash`
-- `original_text` (never overwritten)
-- `normalized_text` (calculation form only)
-- Language, script, source id, document, passage ref
-- Attribution, license, ingestion timestamp, tokenization metadata
+## Adapter contract
 
-## Build
+Validate input; report availability; report accepted and rejected records; preserve licensing; deterministic offline execution. **Missing snapshot → `status=missing_snapshot`**, never silent successful empty.
+
+## Registry
+
+`scripts/corpus/sources/registry.py` — deterministic order, source selection, combined ingestion, provenance-preserving dedup, stats, manifests.
+
+## Normalization
+
+| Language | Calculation form |
+|----------|------------------|
+| English | NFKC, letters only, case fold |
+| Hebrew | NFKC, strip niqqud, keep finals |
+| Greek | NFD strip combining → NFKC, final sigma → medial, lower |
+
+## Offline build
 
 ```bash
-python3 scripts/corpus/build_multisource.py --phrase-max 4
+python3 scripts/corpus/build_multisource.py
 python3 scripts/tests/test_multisource.py -v
+python3 scripts/tests/test_corpus.py -v
 ```
 
-## Phrase indexing
+## Adding a new source
 
-Contiguous multiword phrases are indexed with configurable max length (`--phrase-max`, default **4**).
-
-## Limitations (v0.1)
-
-- Snapshots are small deterministic fixtures suitable for CI and demos.
-- Full Sefaria / Gutenberg / WordNet corpora are not bundled.
-- Greek coverage is a polytonic sample, not a complete classical corpus.
+1. Implement `CorpusAdapter` with `ingest()` under `scripts/corpus/sources/`.
+2. Register in `discover_adapters` and `ADAPTER_ORDER`.
+3. Pin snapshot under `corpus/snapshots/<id>/`.
+4. Document license; add tests.
