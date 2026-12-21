@@ -44,20 +44,24 @@ Competing systems are never merged. Original input is preserved in results.
 
 ## Regression checks (not sources of truth)
 
-Previously observed results are **independent checks**. The engine must
-discover them from original text:
+Previously observed results are **independent checks** in `gematra-fixtures`.
+The engine must discover them from original text via letter maps — never from
+seed lexicons, reverse-index shards, or acceptance packs inserted only to make
+a lookup pass.
 
-| Input | System | Expected total |
-|-------|--------|----------------|
-| `nothingness` | english-ordinal | 144 |
-| `herro prease` | english-ordinal | 128 |
-| `שלום` | hebrew-standard | 376 |
-| `שלום` | hebrew-katan | 16 (letter-wise) |
-| `חי` | hebrew-standard | 18 |
-| `λόγος` | greek-isopsephy | 373 |
+| Input | System | Expected total | Where enforced |
+|-------|--------|----------------|----------------|
+| `nothingness` | english-ordinal | 144 | Rust fixtures / CLI `gematra fixtures` only |
+| `herro prease` | english-ordinal | 128 | fixtures |
+| `שלום` | hebrew-standard | 376 | fixtures |
+| `שלום` | hebrew-katan | 16 (letter-wise) | fixtures |
+| `חי` | hebrew-standard | 18 | fixtures + authentic seed |
+| `λόγος` | greek-isopsephy | 373 | fixtures + authentic seed |
 
-Never hardcode word-to-number answers to make a test pass. Never manufacture
-corpus entries solely to fill reverse-index gaps.
+**Corpus inclusion requires genuine source material and provenance.** A desired
+regression result is not a reason to seed the production lexicon or write a
+value shard by hand. Reverse indexes are outputs of Rust compilation over
+source segments — never hand-authored lookup tables.
 
 ## Browser
 

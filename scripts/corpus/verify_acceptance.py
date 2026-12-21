@@ -13,7 +13,6 @@ CASES = [
     ("hebrew-standard", 376, "\u05e9\u05dc\u05d5\u05dd"),
     ("hebrew-standard", 13, "\u05d0\u05d4\u05d1\u05d4"),
     ("english-ordinal", 54, "love"),
-    ("english-ordinal", 144, "nothingness"),
     ("greek-isopsephy", 373, "\u03bb\u03bf\u03b3\u03bf\u03c2"),
 ]
 
