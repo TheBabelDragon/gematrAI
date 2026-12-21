@@ -11,11 +11,13 @@
   "exhaustive": false,
   "sources": [
     {
-      "attribution": "Sefaria.org \u2014 https://www.sefaria.org ; Export: https://github.com/Sefaria/Sefaria-Export",
+      "attribution": "Sefaria.org — https://www.sefaria.org ; Export: https://github.com/Sefaria/Sefaria-Export",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": ["he"],
+      "languages": [
+        "he"
+      ],
       "license": "Public Domain (Tanach text-only exports) / source-specific",
       "name": "Sefaria",
       "record_count": 3,
@@ -26,12 +28,14 @@
       "version": "snapshot-v0.1"
     },
     {
-      "attribution": "Princeton University WordNet \u2014 https://wordnet.princeton.edu",
+      "attribution": "Princeton University WordNet — https://wordnet.princeton.edu",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": ["en"],
-      "license": "WordNet 3.0 License (Princeton University) \u2014 see LICENSE in snapshot",
+      "languages": [
+        "en"
+      ],
+      "license": "WordNet 3.0 License (Princeton University) — see LICENSE in snapshot",
       "name": "WordNet",
       "record_count": 5,
       "rejected": [],
@@ -41,12 +45,14 @@
       "version": "snapshot-v0.1"
     },
     {
-      "attribution": "Project Gutenberg \u2014 https://www.gutenberg.org",
+      "attribution": "Project Gutenberg — https://www.gutenberg.org",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": ["en"],
-      "license": "Public Domain (US) \u2014 verify each work; see snapshot metadata",
+      "languages": [
+        "en"
+      ],
+      "license": "Public Domain (US) — verify each work; see snapshot metadata",
       "name": "Project Gutenberg",
       "record_count": 2,
       "rejected": [],
@@ -60,8 +66,10 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": ["el"],
-      "license": "Public Domain / source-specific \u2014 see snapshot metadata",
+      "languages": [
+        "el"
+      ],
+      "license": "Public Domain / source-specific — see snapshot metadata",
       "name": "Greek corpus",
       "record_count": 2,
       "rejected": [],
@@ -75,7 +83,11 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": ["el", "en", "he"],
+      "languages": [
+        "el",
+        "en",
+        "he"
+      ],
       "license": "As declared per record (user-supplied)",
       "name": "Local corpus",
       "record_count": 6,
