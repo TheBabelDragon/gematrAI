@@ -15,9 +15,7 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "he"
-      ],
+      "languages": ["he"],
       "license": "Public Domain (Tanach text-only exports) / source-specific",
       "name": "Sefaria",
       "record_count": 3,
@@ -32,9 +30,7 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "en"
-      ],
+      "languages": ["en"],
       "license": "WordNet 3.0 License (Princeton University) \u2014 see LICENSE in snapshot",
       "name": "WordNet",
       "record_count": 5,
@@ -45,15 +41,13 @@
       "version": "snapshot-v0.1"
     },
     {
-      "attribution": "Project Gutenberg",
+      "attribution": "Project Gutenberg \u2014 https://www.gutenberg.org",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "en"
-      ],
-      "license": "Public Domain",
-      "name": "Gutenberg",
+      "languages": ["en"],
+      "license": "Public Domain (US) \u2014 verify each work; see snapshot metadata",
+      "name": "Project Gutenberg",
       "record_count": 2,
       "rejected": [],
       "rejected_count": 0,
@@ -62,15 +56,13 @@
       "version": "snapshot-v0.1"
     },
     {
-      "attribution": "Greek sample corpus",
+      "attribution": "Pinned Greek text snapshot (polytonic preserved)",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "el"
-      ],
-      "license": "Public Domain",
-      "name": "Greek",
+      "languages": ["el"],
+      "license": "Public Domain / source-specific \u2014 see snapshot metadata",
+      "name": "Greek corpus",
       "record_count": 2,
       "rejected": [],
       "rejected_count": 0,
@@ -83,13 +75,9 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "en",
-        "he",
-        "el"
-      ],
-      "license": "Public Domain",
-      "name": "Local",
+      "languages": ["el", "en", "he"],
+      "license": "As declared per record (user-supplied)",
+      "name": "Local corpus",
       "record_count": 6,
       "rejected": [],
       "rejected_count": 0,
