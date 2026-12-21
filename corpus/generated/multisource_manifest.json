@@ -11,7 +11,7 @@
   "exhaustive": false,
   "sources": [
     {
-      "attribution": "Sefaria.org — https://www.sefaria.org ; Export: https://github.com/Sefaria/Sefaria-Export",
+      "attribution": "Sefaria.org \u2014 https://www.sefaria.org ; Export: https://github.com/Sefaria/Sefaria-Export",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
@@ -28,14 +28,14 @@
       "version": "snapshot-v0.1"
     },
     {
-      "attribution": "Princeton University WordNet — https://wordnet.princeton.edu",
+      "attribution": "Princeton University WordNet \u2014 https://wordnet.princeton.edu",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
       "languages": [
         "en"
       ],
-      "license": "WordNet 3.0 License (Princeton University) — see LICENSE in snapshot",
+      "license": "WordNet 3.0 License (Princeton University) \u2014 see LICENSE in snapshot",
       "name": "WordNet",
       "record_count": 5,
       "rejected": [],
@@ -45,15 +45,15 @@
       "version": "snapshot-v0.1"
     },
     {
-      "attribution": "Project Gutenberg — https://www.gutenberg.org",
+      "attribution": "Project Gutenberg",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
       "languages": [
         "en"
       ],
-      "license": "Public Domain (US) — verify each work; see snapshot metadata",
-      "name": "Project Gutenberg",
+      "license": "Public Domain",
+      "name": "Gutenberg",
       "record_count": 2,
       "rejected": [],
       "rejected_count": 0,
@@ -62,15 +62,15 @@
       "version": "snapshot-v0.1"
     },
     {
-      "attribution": "Pinned Greek text snapshot (polytonic preserved)",
+      "attribution": "Greek sample corpus",
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
       "languages": [
         "el"
       ],
-      "license": "Public Domain / source-specific — see snapshot metadata",
-      "name": "Greek corpus",
+      "license": "Public Domain",
+      "name": "Greek",
       "record_count": 2,
       "rejected": [],
       "rejected_count": 0,
@@ -84,13 +84,13 @@
       "duplicates_reported_globally": 0,
       "error": "",
       "languages": [
-        "el",
         "en",
-        "he"
+        "he",
+        "el"
       ],
-      "license": "As declared per record (user-supplied)",
-      "name": "Local corpus",
-      "record_count": 5,
+      "license": "Public Domain",
+      "name": "Local",
+      "record_count": 6,
       "rejected": [],
       "rejected_count": 0,
       "source_id": "local",
@@ -105,13 +105,13 @@
     "per_source": {
       "greek": 2,
       "gutenberg": 2,
-      "local": 5,
+      "local": 6,
       "sefaria": 3,
       "wordnet": 5
     },
     "record_version": "1.1",
     "rejected_total": 0,
-    "total_records": 17,
-    "total_segments": 17
+    "total_records": 18,
+    "total_segments": 18
   }
 }
