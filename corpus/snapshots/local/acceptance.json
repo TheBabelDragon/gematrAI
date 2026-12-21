@@ -39,5 +39,14 @@
     "text_original": "light",
     "license": "Public Domain",
     "kind": "local"
+  },
+  {
+    "ref": "acceptance-nothingness",
+    "book": "Acceptance",
+    "language": "en",
+    "text_original": "nothingness",
+    "license": "Public Domain",
+    "kind": "local",
+    "notes": "Source text only. English Ordinal total must emerge from letter values (regression observation: 144). Do not hardcode the answer."
   }
 ]
