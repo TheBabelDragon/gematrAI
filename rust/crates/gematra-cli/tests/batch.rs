@@ -42,8 +42,12 @@ fn run_cli(args: &[&str], stdin_data: Option<&[u8]>) -> (i32, String, String) {
         .stderr(Stdio::piped());
     let mut child = cmd.spawn().expect("spawn gematra");
     if let Some(data) = stdin_data {
-        let mut stdin = child.stdin.take().expect("stdin");
-        stdin.write_all(data).expect("write stdin");
+        // CLI may exit on arg validation before reading stdin (e.g. invalid --norm).
+        // BrokenPipe is expected in that case; do not panic the harness.
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(data);
+            drop(stdin);
+        }
     }
     let out = child.wait_with_output().expect("wait");
     let code = out.status.code().unwrap_or(-1);
