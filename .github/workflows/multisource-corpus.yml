@@ -10,6 +10,7 @@ on:
       - "corpus/snapshots/**"
       - "docs/MULTISOURCE_CORPUS.md"
       - ".github/workflows/multisource-corpus.yml"
+      - "rust/**"
   pull_request:
     paths:
       - "scripts/corpus/**"
@@ -18,6 +19,7 @@ on:
       - "corpus/snapshots/**"
       - "docs/MULTISOURCE_CORPUS.md"
       - ".github/workflows/multisource-corpus.yml"
+      - "rust/**"
   workflow_dispatch:
 
 jobs:
@@ -106,4 +108,6 @@ jobs:
 
       - name: Test workspace
         working-directory: rust
-        run: cargo test --workspace
+        env:
+          RUST_BACKTRACE: "1"
+        run: cargo test --workspace -- --test-threads=1
