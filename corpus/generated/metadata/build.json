@@ -1,12 +1,56 @@
 {
-  "tower": "0.2",
-  "name": "gematrAI Corpus Tower",
-  "source": "fixtures+local",
-  "scope": [
-    "fixtures"
-  ],
-  "build": "20261213T203423Z",
-  "builtAt": "2026-12-13T20:34:23.938628+00:00",
+  "buildId": "9a47ef4a202bb690",
+  "exhaustive": false,
+  "index_schema": "1.2",
+  "segments": 18,
+  "stats": {
+    "books": [
+      "Acceptance",
+      "Demo Public Domain Passage",
+      "Fixture",
+      "Genesis",
+      "John",
+      "WordNet"
+    ],
+    "by_source_term_slots": {
+      "greek": 5,
+      "gutenberg": 30,
+      "local": 16,
+      "sefaria": 33,
+      "wordnet": 15
+    },
+    "index_schema": "1.2",
+    "indexed_term_slots": 83,
+    "indexed_values": {
+      "english-ordinal": 13,
+      "english-pythagorean": 12,
+      "english-reduction": 12,
+      "greek-isopsephy": 5,
+      "hebrew-gadol": 12,
+      "hebrew-katan": 7,
+      "hebrew-standard": 12
+    },
+    "n_books": 6,
+    "phrases": 64,
+    "sources": [
+      "greek",
+      "gutenberg",
+      "local",
+      "sefaria",
+      "wordnet"
+    ],
+    "terms_per_system": {
+      "english-ordinal": 14,
+      "english-pythagorean": 14,
+      "english-reduction": 14,
+      "greek-isopsephy": 5,
+      "hebrew-gadol": 12,
+      "hebrew-katan": 12,
+      "hebrew-standard": 12
+    },
+    "token_occurrences": 112,
+    "unique_terms": 31
+  },
   "systems": [
     "english-ordinal",
     "english-pythagorean",
@@ -15,20 +59,5 @@
     "hebrew-gadol",
     "hebrew-katan",
     "hebrew-standard"
-  ],
-  "stats": {
-    "segments": 5,
-    "unique_tokens": 14,
-    "token_occurrences": 49,
-    "n_books": 2,
-    "books": [
-      "Fixture",
-      "Genesis"
-    ]
-  },
-  "disclaimer": "Gematria values are computed by gematrAI from selected text segments. Numerical equivalence does not establish semantic, theological, historical, or causal relationships.",
-  "sefaria": {
-    "docs": "https://developers.sefaria.org/reference/get-v3-texts",
-    "export": "https://github.com/Sefaria/Sefaria-Export"
-  }
+  ]
 }
