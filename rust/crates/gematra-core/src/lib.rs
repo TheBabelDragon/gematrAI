@@ -191,41 +191,43 @@ fn classify_and_value(
 }
 
 fn build_words(text: &str, chars: &[CharBreakdown]) -> Vec<WordBreakdown> {
+    // Assign character breakdowns to whitespace-separated words in order.
+    // Prefer sequential consumption of `chars` over substring search so
+    // repeated letters and multi-byte graphemes stay correctly attributed.
     let mut words = Vec::new();
+    let mut char_idx = 0usize;
     for word in text.split_whitespace() {
-        let mut word_chars = Vec::new();
-        let mut word_total = 0u32;
-        for info in chars {
-            if word.contains(&info.original) {
-                word_chars.push(info.clone());
-                if let Some(v) = info.value {
-                    word_total = word_total.saturating_add(v);
-                }
-            }
-        }
-        let mut seq_total = 0u32;
         let mut seq_chars = Vec::new();
-        for ch in word.chars() {
-            if let Some(bd) = chars.iter().find(|c| c.original == ch.to_string()) {
-                seq_chars.push(bd.clone());
+        let mut seq_total = 0u32;
+        let mut remaining = word;
+        while !remaining.is_empty() && char_idx < chars.len() {
+            let bd = &chars[char_idx];
+            if remaining.starts_with(&bd.original) {
+                remaining = &remaining[bd.original.len()..];
                 if let Some(v) = bd.value {
                     seq_total = seq_total.saturating_add(v);
                 }
+                seq_chars.push(bd.clone());
+                char_idx += 1;
+            } else if bd.original.chars().all(|ch| ch.is_whitespace()) {
+                // skip pure-whitespace breakdown entries between words
+                char_idx += 1;
+            } else {
+                // character not part of this word (e.g. punctuation already split away)
+                break;
             }
         }
-        if !seq_chars.is_empty() {
-            words.push(WordBreakdown {
-                word: word.to_string(),
-                total: seq_total,
-                characters: seq_chars,
-            });
-        } else {
-            words.push(WordBreakdown {
-                word: word.to_string(),
-                total: word_total,
-                characters: word_chars,
-            });
+        // Skip whitespace entries between words in the breakdown stream
+        while char_idx < chars.len()
+            && chars[char_idx].original.chars().all(|ch| ch.is_whitespace())
+        {
+            char_idx += 1;
         }
+        words.push(WordBreakdown {
+            word: word.to_string(),
+            total: seq_total,
+            characters: seq_chars,
+        });
     }
     words
 }
@@ -242,8 +244,14 @@ mod tests {
         let r = calculate_nfc("herro prease", SystemId::EnglishOrdinal);
         assert_eq!(r.total, 128);
         assert_eq!(r.words.len(), 2);
+        assert_eq!(r.words[0].word, "herro");
         assert_eq!(r.words[0].total, 64);
+        assert_eq!(r.words[1].word, "prease");
         assert_eq!(r.words[1].total, 64);
+        for w in &r.words {
+            let s: u32 = w.characters.iter().filter_map(|c| c.value).sum();
+            assert_eq!(s, w.total, "word {}", w.word);
+        }
     }
     #[test]
     fn shalom() {
