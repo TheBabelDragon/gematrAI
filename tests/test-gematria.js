@@ -1,11 +1,15 @@
 /**
- * gematrAI calculation engine tests
- * Open tests/runner.html in a browser (via local server) for results.
+ * Calculation engine tests against Rust/WASM (authoritative).
+ * Run: node tests/test-gematria.js  (requires wasm/ artifacts)
  */
-import { calculateHebrew, digitalRoot } from '../gematria/hebrew.js';
-import { calculateGreek } from '../gematria/greek.js';
-import { calculateEnglish } from '../gematria/english.js';
-import { calculateAll } from '../gematria/systems.js';
+import { readFileSync, existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(__dirname, '..');
+const WASM_DIR = join(ROOT, 'wasm');
 
 const results = [];
 let passed = 0;
@@ -19,36 +23,53 @@ function assertEq(name, actual, expected) {
   assert(name, actual === expected, 'got ' + actual + ', expected ' + expected);
 }
 
-console.log('=== Hebrew Standard ===');
-assertEq('alef=1', calculateHebrew('\u05D0', 'standard').total, 1);
-assertEq('chai=18', calculateHebrew('\u05D7\u05D9', 'standard').total, 18);
-assertEq('ahava=13', calculateHebrew('\u05D0\u05D4\u05D1\u05D4', 'standard').total, 13);
-assertEq('final kaf=20', calculateHebrew('\u05DA', 'standard').total, 20);
-assertEq('final mem=40', calculateHebrew('\u05DD', 'standard').total, 40);
+async function loadWasm() {
+  const jsPath = join(WASM_DIR, 'gematra_wasm.js');
+  const wasmPath = join(WASM_DIR, 'gematra_wasm_bg.wasm');
+  if (!existsSync(jsPath) || !existsSync(wasmPath)) {
+    throw new Error('WASM artifacts missing under wasm/ — build gematra-wasm first');
+  }
+  const mod = await import(pathToFileURL(jsPath).href);
+  await mod.default(readFileSync(wasmPath));
+  if (mod.health() !== 'ok') throw new Error('WASM health failed');
+  return mod;
+}
 
-console.log('=== Hebrew Gadol ===');
-assertEq('final kaf gadol=500', calculateHebrew('\u05DA', 'gadol').total, 500);
-assertEq('final mem gadol=600', calculateHebrew('\u05DD', 'gadol').total, 600);
+function calc(mod, text, system) {
+  return JSON.parse(mod.calculate_json(text, system, 'nfc'));
+}
 
-console.log('=== Hebrew Katan ===');
-assertEq('yod katan=1', calculateHebrew('\u05D9', 'katan').total, 1);
-assertEq('chai katan=9', calculateHebrew('\u05D7\u05D9', 'katan').total, 9);
+const mod = await loadWasm();
 
-console.log('=== English ===');
-assertEq('love ordinal=54', calculateEnglish('love', 'ordinal').total, 54);
-assertEq('love reduction=18', calculateEnglish('love', 'reduction').total, 18);
+console.log('=== Hebrew Standard (WASM) ===');
+assertEq('alef=1', calc(mod, '\u05D0', 'hebrew-standard').total, 1);
+assertEq('chai=18', calc(mod, '\u05D7\u05D9', 'hebrew-standard').total, 18);
+assertEq('ahava=13', calc(mod, '\u05D0\u05D4\u05D1\u05D4', 'hebrew-standard').total, 13);
+assertEq('final kaf=20', calc(mod, '\u05DA', 'hebrew-standard').total, 20);
+assertEq('final mem=40', calc(mod, '\u05DD', 'hebrew-standard').total, 40);
 
-console.log('=== Greek ===');
-assertEq('final sigma=200', calculateGreek('\u03C2').total, 200);
-assertEq('omega=800', calculateGreek('\u03C9').total, 800);
+console.log('=== Hebrew Gadol (WASM) ===');
+assertEq('final kaf gadol=500', calc(mod, '\u05DA', 'hebrew-gadol').total, 500);
+assertEq('final mem gadol=600', calc(mod, '\u05DD', 'hebrew-gadol').total, 600);
 
-console.log('=== digitalRoot ===');
-assertEq('dr18=9', digitalRoot(18), 9);
-assertEq('dr9=9', digitalRoot(9), 9);
+console.log('=== Hebrew Katan (WASM) ===');
+assertEq('yod katan=1', calc(mod, '\u05D9', 'hebrew-katan').total, 1);
+assertEq('chai katan=9', calc(mod, '\u05D7\u05D9', 'hebrew-katan').total, 9);
 
-console.log('=== Systems ===');
-const all = calculateAll('\u05D0\u05D4\u05D1\u05D4');
-assert('hebrew systems present', all.filter(r => r.system.language === 'hebrew').length >= 3);
+console.log('=== English (WASM) ===');
+assertEq('love ordinal=54', calc(mod, 'love', 'english-ordinal').total, 54);
+assertEq('love reduction=18', calc(mod, 'love', 'english-reduction').total, 18);
+assertEq('nothingness ordinal=144', calc(mod, 'nothingness', 'english-ordinal').total, 144);
+
+console.log('=== Greek (WASM) ===');
+assertEq('final sigma=200', calc(mod, '\u03C2', 'greek-isopsephy').total, 200);
+assertEq('omega=800', calc(mod, '\u03C9', 'greek-isopsephy').total, 800);
+assertEq('logos=373', calc(mod, '\u03BB\u03CC\u03B3\u03BF\u03C2', 'greek-isopsephy').total, 373);
+
+console.log('=== Multi-system ===');
+const all = JSON.parse(mod.calculate_all_json('\u05D0\u05D4\u05D1\u05D4', 'nfc'));
+assert('hebrew systems present', all.filter(r => String(r.system_id).startsWith('hebrew')).length >= 3);
 
 console.log('Passed:', passed, 'Failed:', failed);
+if (failed) process.exit(1);
 export { passed, failed, results };

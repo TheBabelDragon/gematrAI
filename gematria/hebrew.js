@@ -1,8 +1,8 @@
 /**
- * Hebrew Gematria systems
- * Exact mappings documented; finals handled per system variant.
+ * LEGACY display / offline parity helpers ONLY.
+ * Authoritative calculation: Rust gematra-core via WASM (js/engine-adapter.js).
+ * Do not use these totals in production corpus or browser results.
  */
-
 // Standard (Mispar Hechrechi) — final letters keep regular values
 const HEBREW_STANDARD = {
   'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5, 'ו': 6, 'ז': 7, 'ח': 8, 'ט': 9,
@@ -19,29 +19,19 @@ const HEBREW_GADOL = {
   'ש': 300, 'ת': 400
 };
 
-// Mispar Katan base (same as standard, then reduce)
 const HEBREW_KATAN_BASE = { ...HEBREW_STANDARD };
 
 function isHebrewLetter(ch) {
   return ch in HEBREW_STANDARD;
 }
 
-/**
- * Reduce a number to single digit (1-9), preserving 9 as 9.
- * Digital root style: n % 9 || 9
- */
 function digitalRoot(n) {
   if (n === 0) return 0;
   const r = n % 9;
   return r === 0 ? 9 : r;
 }
 
-/**
- * Calculate Hebrew values for a string.
- * @param {string} text
- * @param {'standard'|'gadol'|'katan'} variant
- * @returns {{ total: number, breakdown: Array<{char: string, value: number|null}>, system: string }}
- */
+/** @deprecated Prefer WASM engine-adapter */
 export function calculateHebrew(text, variant = 'standard') {
   const map = variant === 'gadol' ? HEBREW_GADOL : HEBREW_STANDARD;
   const systemName =
@@ -61,15 +51,8 @@ export function calculateHebrew(text, variant = 'standard') {
       breakdown.push({ char: ch, value: val });
       total += val;
     } else {
-      // Non-Hebrew letters: skip contribution but record for display
       breakdown.push({ char: ch, value: null });
     }
-  }
-
-  if (variant === 'katan') {
-    // Final total also reduced in classic Mispar Katan of the whole word
-    // (some traditions reduce letter-wise only; we do letter-wise + report both)
-    // Here we keep the summed reduced-letter total as primary.
   }
 
   return { total, breakdown, system: systemName, variant };
