@@ -102,6 +102,37 @@ pub fn mandatory_cases() -> Vec<FixtureCase> {
             expected_total: 8,
             notes: "Z=8 under reduction map",
         },
+        // Historical regression: previously observed nothingness=144 under English
+        // Ordinal. The engine must discover this from the original text via the
+        // ordinal map (n=14…s=19), never from a hardcoded word→number table.
+        FixtureCase {
+            name: "nothingness_ordinal",
+            input: "nothingness",
+            system: "english-ordinal",
+            expected_total: 144,
+            notes: "regression check only — value computed letter-by-letter",
+        },
+        FixtureCase {
+            name: "logos_isopsephy",
+            input: "λόγος",
+            system: "greek-isopsephy",
+            expected_total: 373,
+            notes: "λ=30 ό=70 γ=3 ο=70 ς=200; diacritic stripped for value",
+        },
+        FixtureCase {
+            name: "shalom_katan_letterwise",
+            input: "שלום",
+            system: "hebrew-katan",
+            expected_total: 16,
+            notes: "letter-wise digital roots: 3+3+6+4=16 (not whole-word digital root of 376)",
+        },
+        FixtureCase {
+            name: "chai_standard",
+            input: "חי",
+            system: "hebrew-standard",
+            expected_total: 18,
+            notes: "ח=8 י=10",
+        },
     ]
 }
 

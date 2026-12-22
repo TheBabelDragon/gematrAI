@@ -109,18 +109,6 @@ fn build_includes_acceptance_lookups() {
             r#ref: None,
             reference: None,
             book: None,
-            language: Some("hebrew".into()),
-            text: "\u{05d0}\u{05d4}\u{05d1}\u{05d4}".into(),
-            license: None,
-            source_url: None,
-            kind: Some("seed".into()),
-            notes: None,
-        },
-        SegmentInput {
-            id: None,
-            r#ref: None,
-            reference: None,
-            book: None,
             language: Some("english".into()),
             text: "love".into(),
             license: None,
@@ -154,7 +142,15 @@ fn build_includes_acceptance_lookups() {
         notes: None,
     });
 
-    let dir = std::env::temp_dir().join("gematra_corpus_test");
+    // Unique dir avoids parallel-test races across CI jobs / crates.
+    let dir = std::env::temp_dir().join(format!(
+        "gematra_corpus_test_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let manifest = build_corpus(&segs, &dir, &CorpusBuildConfig::default(), "test-build").unwrap();

@@ -191,41 +191,58 @@ fn classify_and_value(
 }
 
 fn build_words(text: &str, chars: &[CharBreakdown]) -> Vec<WordBreakdown> {
+    // Sequential attribution: walk whitespace-separated surface words and consume
+    // matching graphemes from the character breakdown stream in order.
+    // Skip pure whitespace and non-letter (punctuation) entries between words so
+    // "hi, yo" and repeated letters stay correctly attributed.
     let mut words = Vec::new();
+    let mut char_idx = 0usize;
+
     for word in text.split_whitespace() {
-        let mut word_chars = Vec::new();
-        let mut word_total = 0u32;
-        for info in chars {
-            if word.contains(&info.original) {
-                word_chars.push(info.clone());
-                if let Some(v) = info.value {
-                    word_total = word_total.saturating_add(v);
-                }
+        // Advance past leading whitespace / punctuation in the breakdown stream
+        while char_idx < chars.len() {
+            let bd = &chars[char_idx];
+            if bd.original.chars().all(|ch| ch.is_whitespace()) {
+                char_idx += 1;
+                continue;
             }
+            // Punctuation that is not part of this word's prefix: skip only if
+            // the surface word does not start with it.
+            if !bd.included && !word.starts_with(&bd.original) {
+                char_idx += 1;
+                continue;
+            }
+            break;
         }
-        let mut seq_total = 0u32;
+
         let mut seq_chars = Vec::new();
-        for ch in word.chars() {
-            if let Some(bd) = chars.iter().find(|c| c.original == ch.to_string()) {
-                seq_chars.push(bd.clone());
+        let mut seq_total = 0u32;
+        let mut remaining = word;
+
+        while !remaining.is_empty() && char_idx < chars.len() {
+            let bd = &chars[char_idx];
+            if remaining.starts_with(&bd.original) {
+                remaining = &remaining[bd.original.len()..];
                 if let Some(v) = bd.value {
                     seq_total = seq_total.saturating_add(v);
                 }
+                seq_chars.push(bd.clone());
+                char_idx += 1;
+            } else if bd.original.chars().all(|ch| ch.is_whitespace()) {
+                char_idx += 1;
+            } else if !bd.included {
+                // Unmatched punctuation/format in stream: skip so next word can sync
+                char_idx += 1;
+            } else {
+                break;
             }
         }
-        if !seq_chars.is_empty() {
-            words.push(WordBreakdown {
-                word: word.to_string(),
-                total: seq_total,
-                characters: seq_chars,
-            });
-        } else {
-            words.push(WordBreakdown {
-                word: word.to_string(),
-                total: word_total,
-                characters: word_chars,
-            });
-        }
+
+        words.push(WordBreakdown {
+            word: word.to_string(),
+            total: seq_total,
+            characters: seq_chars,
+        });
     }
     words
 }
@@ -237,17 +254,82 @@ pub fn parse_system(id: &str) -> Result<SystemId, CalcError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn word_value_sum(w: &WordBreakdown) -> u32 {
+        w.characters.iter().filter_map(|c| c.value).sum()
+    }
+
     #[test]
     fn herro_prease_english_ordinal() {
         let r = calculate_nfc("herro prease", SystemId::EnglishOrdinal);
         assert_eq!(r.total, 128);
         assert_eq!(r.words.len(), 2);
+        assert_eq!(r.words[0].word, "herro");
         assert_eq!(r.words[0].total, 64);
+        assert_eq!(r.words[1].word, "prease");
         assert_eq!(r.words[1].total, 64);
+        for w in &r.words {
+            assert_eq!(word_value_sum(w), w.total, "word {}", w.word);
+        }
     }
+
     #[test]
     fn shalom() {
         let r = calculate_nfc("שלום", SystemId::HebrewStandard);
         assert_eq!(r.total, 376);
+    }
+
+    #[test]
+    fn repeated_letters_sequential() {
+        // "book" has two o's — sequential attribution must not reuse the first o
+        let r = calculate_nfc("book", SystemId::EnglishOrdinal);
+        assert_eq!(r.total, 2 + 15 + 15 + 11);
+        assert_eq!(r.words.len(), 1);
+        assert_eq!(r.words[0].characters.len(), 4);
+        let vals: Vec<u32> = r.words[0]
+            .characters
+            .iter()
+            .filter_map(|c| c.value)
+            .collect();
+        assert_eq!(vals, vec![2, 15, 15, 11]);
+    }
+
+    #[test]
+    fn punctuation_between_words() {
+        let r = calculate_nfc("hi, yo", SystemId::EnglishOrdinal);
+        // h=8 i=9 y=25 o=15 → 57; comma/space excluded
+        assert_eq!(r.total, 8 + 9 + 25 + 15);
+        assert_eq!(r.words.len(), 2);
+        assert_eq!(r.words[0].word, "hi,");
+        assert_eq!(r.words[0].total, 8 + 9); // comma has no value
+        assert_eq!(r.words[1].word, "yo");
+        assert_eq!(r.words[1].total, 25 + 15);
+    }
+
+    #[test]
+    fn multi_whitespace_and_empty() {
+        let r = calculate_nfc("  ab   cd  ", SystemId::EnglishOrdinal);
+        assert_eq!(r.total, 1 + 2 + 3 + 4);
+        assert_eq!(r.words.len(), 2);
+        assert_eq!(r.words[0].total, 3);
+        assert_eq!(r.words[1].total, 7);
+        let empty = calculate_nfc("", SystemId::EnglishOrdinal);
+        assert_eq!(empty.total, 0);
+        assert!(empty.words.is_empty());
+    }
+
+    #[test]
+    fn greek_polytonic_word() {
+        let r = calculate_nfc("λόγος", SystemId::GreekIsopsephy);
+        assert_eq!(r.total, 373);
+        assert_eq!(r.words.len(), 1);
+        assert_eq!(word_value_sum(&r.words[0]), 373);
+    }
+
+    #[test]
+    fn hebrew_niqqud_stripped_from_value() {
+        // בְּ with dagesh/sheva — letter ב still contributes 2
+        let r = calculate_nfc("בְּ", SystemId::HebrewStandard);
+        assert_eq!(r.total, 2);
     }
 }

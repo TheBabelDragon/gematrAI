@@ -62,18 +62,12 @@ def main() -> int:
                             )
                             found = True
     if not found:
-        print("FAIL: bereshit fixture provenance not found")
+        print("FAIL: bereshit fixture provenance missing")
         failed += 1
-    print(
-        json.dumps(
-            {
-                "all_ok": failed == 0,
-                "unique_terms": st.get("unique_terms"),
-                "segments": st.get("segments"),
-            }
-        )
-    )
-    return 1 if failed else 0
+    if failed:
+        return 1
+    print(json.dumps({"all_ok": True, "unique_terms": st.get("unique_terms"), "segments": st.get("segments")}))
+    return 0
 
 
 if __name__ == "__main__":

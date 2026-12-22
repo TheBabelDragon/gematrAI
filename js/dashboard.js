@@ -218,11 +218,17 @@ function runCalculation(text, opts = {}) {
   if (!opts.fromHistory) pushHistory(text);
   else renderHistory();
   if (!window.__gematra || !window.__gematra.engineOkFlag) {
-    resultsEl.innerHTML = '<div class="empty-state">Calculation engine not ready</div>';
+    resultsEl.innerHTML = '<div class="empty-state">Calculation engine not ready (WASM required)</div>';
     encodeState();
     return;
   }
+  // Authoritative path: engine-adapter → Rust/WASM only (systems.js calculate throws).
   currentResults = calculateAllForDashboard(text);
+  if (!currentResults.length) {
+    resultsEl.innerHTML = '<div class="empty-state">No applicable systems from WASM engine</div>';
+    encodeState();
+    return;
+  }
   if (!primarySystemId || !currentResults.find((r) => r.system.id === primarySystemId)) {
     primarySystemId = currentResults[0]?.system.id || null;
   }
@@ -472,33 +478,40 @@ async function runReverseLookup() {
   }
 }
 
-function init() {
-  populateReverseSystems();
-  loadTowerManifest();
-  let debounce;
+function wireInput() {
+  let t = null;
   queryInput.addEventListener('input', () => {
-    clearTimeout(debounce);
-    debounce = setTimeout(() => {
-      const t = queryInput.value;
-      exploreHistory = t.trim() ? [norm(t)] : [];
-      runCalculation(t, { fromHistory: true });
-    }, 80);
+    clearTimeout(t);
+    t = setTimeout(() => runCalculation(queryInput.value), 180);
   });
-  reverseBtn.addEventListener('click', runReverseLookup);
-  reverseValue.addEventListener('keydown', (e) => {
+  queryInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      clearTimeout(t);
+      runCalculation(queryInput.value);
+    }
+  });
+  if (reverseBtn) reverseBtn.addEventListener('click', () => runReverseLookup());
+  if (reverseValue) reverseValue.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') runReverseLookup();
   });
-  document.addEventListener('keydown', (e) => {
+}
+
+async function init() {
+  populateReverseSystems();
+  wireInput();
+  await loadTowerManifest();
+  restoreState();
+  if (!queryInput.value)
+    resultsEl.innerHTML = '<div class="empty-state">Enter Latin, Hebrew, or Greek text</div>';
+}
+
+document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
       e.preventDefault();
       queryInput.focus();
       queryInput.select();
     }
   });
-  restoreState();
-  if (!queryInput.value)
-    resultsEl.innerHTML = '<div class="empty-state">Enter Latin, Hebrew, or Greek text</div>';
-}
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
