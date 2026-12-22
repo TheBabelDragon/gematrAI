@@ -78,11 +78,7 @@ def main() -> int:
 
     segments = load_fixtures(args.fixtures)
     tmp = tempfile.NamedTemporaryFile(
-        mode="w",
-        suffix=".json",
-        prefix="gematra_segments_",
-        delete=False,
-        encoding="utf-8",
+        mode="w", encoding="utf-8", suffix=".json", delete=False
     )
     try:
         json.dump(segments, tmp, ensure_ascii=False, indent=2)
@@ -147,11 +143,49 @@ def main() -> int:
         return 1
 
     stats = manifest.get("stats") or {}
+    # Browser/lookup contract: required manifest fields
+    for key in (
+        "lowValuesUrl",
+        "midValuesUrl",
+        "valuesBase",
+        "bucketSize",
+        "systems",
+        "stats",
+        "tower",
+        "buildId",
+        "engine_version",
+    ):
+        if key not in manifest:
+            print(f"manifest missing required field: {key}", file=sys.stderr)
+            try:
+                seg_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+            return 1
+    if not manifest.get("engine_version"):
+        print("manifest.engine_version empty — Rust engine stamp required", file=sys.stderr)
+        return 1
+
+    values_dir = args.out / "values"
+    if not values_dir.is_dir():
+        print("missing values/ shard directory", file=sys.stderr)
+        return 1
+    shards = list(values_dir.rglob("*.json"))
+    if not shards:
+        print("no value shard files under values/", file=sys.stderr)
+        return 1
+
+    build_meta = json.loads((args.out / "metadata" / "build.json").read_text(encoding="utf-8"))
+    if not build_meta.get("engine_version"):
+        print("metadata/build.json missing engine_version", file=sys.stderr)
+        return 1
+
     print(
         f"OK tower={manifest.get('tower')} segments={stats.get('segments')} "
         f"unique_terms={stats.get('unique_terms')} "
         f"seed_terms={stats.get('seed_terms')} "
-        f"engine={manifest.get('engine_version')}",
+        f"engine={manifest.get('engine_version')} "
+        f"shards={len(shards)}",
         file=sys.stderr,
     )
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
