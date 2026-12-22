@@ -443,27 +443,38 @@ async function runReverseLookup() {
       matchList.innerHTML = '<div class="empty-state">Invalid corpus artifact JSON</div>';
       return;
     }
-    if (result.outcome === LookupOutcome.NO_MATCHES || !(result.hits || []).length) {
-      matchList.innerHTML = '<div class="empty-state">No matches for value ' + val + '</div>';
+    if (result.outcome === LookupOutcome.MISSING_ARTIFACT) {
+      matchList.innerHTML = '<div class="empty-state">Corpus shard missing for value ' + val + '</div>';
       return;
     }
-    const hits = result.hits || [];
-    matchList.innerHTML = hits.map((h) => {
-      const term = h.s || h.t || '';
+    const towerHits = result.hits || [];
+    if (result.outcome === LookupOutcome.EMPTY || !towerHits.length) {
+      matchList.innerHTML = '<div class="empty-state">No indexed matches for ' + val + ' under ' + esc(sysId) + '</div>';
+      return;
+    }
+    const occ = towerHits.reduce((s, h) => s + (h.c || 0), 0);
+    const multiN = towerHits.filter((h) => provenanceLabels(h).length > 1).length;
+    const seedN = towerHits.filter((h) => provenanceLabels(h).includes('seed')).length;
+    let html = '<div class="sys-block-meta">' + towerHits.length + ' unique · ' + occ + ' occ' +
+      (seedN ? ' · ' + seedN + ' with seed' : '') + (multiN ? ' · ' + multiN + ' multi-source' : '') + '</div>';
+    html += towerHits.slice(0, 60).map((h) => {
+      const surface = h.s || h.t;
       const labels = provenanceLabels(h);
-      return '<div class="match-item" data-term="' + esc(term) + '"><div class="match-term" dir="' +
-        termDir(term) + '">' + esc(term) + '</div><div class="match-meta">' +
-        (h.c || 0) + ' occ' + (labels.length ? ' · ' + esc(labels.join('+')) : '') +
-        ((h.b || []).length ? ' · ' + esc((h.b || []).slice(0, 3).join(', ')) : '') +
-        '</div>' + (h.r && h.r[0] ? '<div class="match-refs">' + esc(h.r.slice(0, 3).join(', ')) + '</div>' : '') +
-        '</div>';
+      const metaParts = [(h.c || 0) + ' occ'];
+      if ((h.b || []).length) metaParts.push(esc((h.b || []).slice(0, 3).join(', ')));
+      if (labels.length) metaParts.push(esc(labels.join('+')));
+      return '<div class="match-item" data-term="' + esc(surface) + '" data-sys="' + sysId +
+        '"><div class="match-term" dir="' + termDir(surface) + '">' + esc(surface) +
+        '</div><div class="match-meta">' + metaParts.join(' · ') + '</div>' +
+        (h.r && h.r[0] ? '<div class="match-refs">' + esc(h.r.slice(0, 3).join(', ')) + '</div>' : '') + '</div>';
     }).join('');
+    matchList.innerHTML = html;
     matchList.querySelectorAll('[data-term]').forEach((el) =>
-      el.addEventListener('click', () => loadTerm(el.dataset.term, sysId))
+      el.addEventListener('click', () => loadTerm(el.dataset.term, el.dataset.sys || sysId))
     );
-  } catch (e) {
-    console.error('reverse lookup', e);
-    matchList.innerHTML = '<div class="empty-state">Lookup error</div>';
+  } catch (err) {
+    matchList.innerHTML = '<div class="empty-state">Lookup failed — try again</div>';
+    console.error('reverse lookup', err);
   }
 }
 
@@ -493,6 +504,14 @@ async function init() {
   if (!queryInput.value)
     resultsEl.innerHTML = '<div class="empty-state">Enter Latin, Hebrew, or Greek text</div>';
 }
+
+document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault();
+      queryInput.focus();
+      queryInput.select();
+    }
+  });
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
