@@ -238,4 +238,261 @@ function runCalculation(text, opts = {}) {
   encodeState();
 }
 
-// NOTE: remainder of file continued in next commit if truncated — DO NOT USE THIS AS FINAL
+function renderResults() {
+  if (!currentResults.length) {
+    resultsEl.innerHTML = '<div class="empty-state">No applicable systems</div>';
+    return;
+  }
+  resultsEl.innerHTML = currentResults.map(({ system, result }) => {
+    const expanded = system.id === primarySystemId ? 'expanded' : '';
+    const bd = result.breakdown.map((b) =>
+      '<span class="bd-item"><span class="bd-char ' + scriptClass(b.char) + '">' + esc(b.char) +
+      '</span><span class="bd-val ' + (b.value === null ? 'null' : '') + '">' +
+      (b.value === null ? '—' : b.value) + '</span></span>'
+    ).join('');
+    return '<div class="result-card ' + expanded + '" data-sys="' + system.id +
+      '"><div class="result-header" data-toggle="' + system.id + '"><div class="result-sys">' +
+      esc(system.name) + '</div><div class="result-total">' + result.total +
+      '</div><div class="result-actions"><button class="btn-icon" data-copy="' + system.id +
+      '" title="Copy total" aria-label="Copy total">C</button><button class="btn-icon" data-expand="' +
+      system.id + '" aria-label="Expand">' + (expanded ? 'v' : '>') +
+      '</button></div></div><div class="result-body"><div class="breakdown">' + bd +
+      '</div><p style="margin-top:0.6rem;font-family:var(--mono);font-size:0.65rem;color:var(--text-dim)">' +
+      esc(system.description) + '</p></div></div>';
+  }).join('');
+  resultsEl.querySelectorAll('[data-toggle]').forEach((el) =>
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-copy]')) return;
+      primarySystemId = el.dataset.toggle;
+      resultsEl.querySelectorAll('.result-card').forEach((c) => {
+        const is = c.dataset.sys === primarySystemId;
+        c.classList.toggle('expanded', is);
+        const btn = c.querySelector('[data-expand]');
+        if (btn) btn.textContent = is ? 'v' : '>';
+      });
+      renderEquivalenceExplorer();
+      renderAI();
+      encodeState();
+    })
+  );
+  resultsEl.querySelectorAll('[data-copy]').forEach((btn) =>
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const r = currentResults.find((x) => x.system.id === btn.dataset.copy);
+      if (r) {
+        copyText(String(r.result.total));
+        btn.textContent = 'OK';
+        setTimeout(() => (btn.textContent = 'C'), 900);
+      }
+    })
+  );
+}
+
+async function collectTerms(sid, val, inputNorm) {
+  let tower = [];
+  if (systemInCorpus(sid) && towerManifest) {
+    const r = await lookupSession.lookupValue(sid, val, towerManifest);
+    if (r.outcome === LookupOutcome.MATCHES) tower = r.hits || [];
+  }
+  tower = tower.filter((h) => !sameTerm(h.s || h.t, inputNorm) && !sameTerm(h.t, inputNorm));
+  return tower.map((h) => {
+    const labels = provenanceLabels(h);
+    const source = labels.includes('seed') && labels.length === 1 ? 'seed' : 'tower';
+    return { surface: h.s || h.t, c: h.c || 0, r: h.r || [], b: h.b || [], source, kinds: labels, notes: '' };
+  });
+}
+
+async function renderEquivalenceExplorer() {
+  if (!currentText.trim() || !currentResults.length) {
+    equivPanel.style.display = 'none';
+    if (corpusMatchesPanel) corpusMatchesPanel.style.display = 'none';
+    return;
+  }
+  equivPanel.style.display = 'block';
+  const inputNorm = norm(currentText);
+  const systemsToShow = currentResults.map((r) => r.system.id).filter((id, i, a) => a.indexOf(id) === i)
+    .sort((a, b) => (UI_SYS_ORDER.indexOf(a) < 0 ? 99 : UI_SYS_ORDER.indexOf(a)) - (UI_SYS_ORDER.indexOf(b) < 0 ? 99 : UI_SYS_ORDER.indexOf(b)));
+  let html = '';
+  const primary = currentResults.find((r) => r.system.id === primarySystemId) || currentResults[0];
+  for (const sid of systemsToShow) {
+    const row = currentResults.find((r) => r.system.id === sid);
+    if (!row) continue;
+    const val = row.result.total, label = row.system.name, isPrimary = sid === primarySystemId;
+    const allTerms = await collectTerms(sid, val, inputNorm);
+    const totalOcc = allTerms.reduce((s, t) => s + (t.c || 0), 0);
+    const shown = allTerms.slice(0, INITIAL_TERMS);
+    const rest = allTerms.length - shown.length;
+    html += '<div class="eq-sys' + (isPrimary ? ' eq-sys-primary' : '') + '" data-eq-sys="' + sid +
+      '"><div class="eq-sys-head"><span class="eq-sys-name">' + esc(label) + '</span><span class="eq-sys-val">' +
+      val + '</span></div><div class="eq-sys-meta">' + allTerms.length + ' unique term' +
+      (allTerms.length === 1 ? '' : 's') + (totalOcc > allTerms.length ? ' · ' + totalOcc + ' occurrences' : '') +
+      ' · sorted by frequency, then lexical</div>';
+    if (!allTerms.length) html += '<div class="eq-empty">No other corpus terms with this value</div>';
+    else {
+      html += '<div class="eq-term-grid">' + shown.map((t) => {
+        const kindLabel = (t.kinds || []).length > 1 ? ' · multi-source' : t.source === 'seed' ? ' · seed' : '';
+        return '<button type="button" class="eq-term" data-term="' + esc(t.surface) + '" data-sys="' + sid +
+          '" dir="' + termDir(t.surface) + '"><span class="eq-term-word">' + esc(t.surface) +
+          '</span><span class="eq-term-meta">' + val + (t.c > 1 ? ' · ' + t.c + ' occ' : '') + kindLabel + '</span></button>';
+      }).join('') + '</div>';
+      if (rest > 0) html += '<button type="button" class="eq-show-all" data-sys="' + sid + '" data-val="' + val +
+        '">Show all ' + allTerms.length + ' terms</button><div class="eq-full-list" data-full-sys="' + sid + '" style="display:none"></div>';
+    }
+    html += '</div>';
+  }
+  equivList.innerHTML = html || '<span class="eq-empty">No systems applicable</span>';
+  equivList.querySelectorAll('.eq-term').forEach((btn) =>
+    btn.addEventListener('click', () => loadTerm(btn.dataset.term, btn.dataset.sys))
+  );
+  equivList.querySelectorAll('.eq-show-all').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const sid = btn.dataset.sys, val = +btn.dataset.val;
+      const all = await collectTerms(sid, val, norm(currentText));
+      const host = equivList.querySelector('[data-full-sys="' + sid + '"]');
+      if (!host) return;
+      host.style.display = 'block';
+      host.innerHTML = '<div class="eq-term-grid">' + all.map((t) =>
+        '<button type="button" class="eq-term" data-term="' + esc(t.surface) + '" data-sys="' + sid +
+        '" dir="' + termDir(t.surface) + '"><span class="eq-term-word">' + esc(t.surface) +
+        '</span><span class="eq-term-meta">' + val + (t.c > 1 ? ' · ' + t.c + ' occ' : '') + '</span></button>'
+      ).join('') + '</div>';
+      host.querySelectorAll('.eq-term').forEach((b) =>
+        b.addEventListener('click', () => loadTerm(b.dataset.term, b.dataset.sys))
+      );
+      btn.style.display = 'none';
+    })
+  );
+  if (corpusMatchesPanel) {
+    const sid = primary.system.id, val = primary.result.total;
+    if (HEBREW_SYS.includes(sid) && towerManifest) {
+      const others = await collectTerms(sid, val, inputNorm);
+      corpusMatchesPanel.style.display = 'block';
+      const occ = others.reduce((s, h) => s + (h.c || 0), 0);
+      const works = new Set();
+      others.forEach((h) => (h.b || []).forEach((b) => works.add(b)));
+      corpusMatchesSummary.textContent = primary.system.short + ' · ' + val + ' · ' + others.length +
+        ' unique terms · ' + occ + ' occurrences · ' + works.size + ' works';
+      corpusMatchesList.innerHTML = others.length
+        ? others.slice(0, 30).map((h) =>
+            '<div class="match-item" data-term="' + esc(h.surface) + '"><div class="match-term" dir="rtl">' +
+            esc(h.surface) + '</div><div class="match-meta">' + (h.c || 0) + ' occ · ' +
+            esc((h.b || []).slice(0, 3).join(', ')) +
+            ((h.kinds || []).length ? ' · ' + esc((h.kinds || []).join('+')) : '') + '</div>' +
+            (h.r && h.r[0] ? '<div class="match-refs">' + esc(h.r.slice(0, 3).join(', ')) + '</div>' : '') + '</div>'
+          ).join('')
+        : '<div class="empty-state">No other tower terms</div>';
+      corpusMatchesList.querySelectorAll('[data-term]').forEach((el) =>
+        el.addEventListener('click', () => loadTerm(el.dataset.term, sid))
+      );
+    } else corpusMatchesPanel.style.display = 'none';
+  }
+}
+
+async function renderAI() {
+  if (!currentText.trim() || !currentResults.length) {
+    aiContent.innerHTML = '<p class="empty-state" style="padding:0">Awaiting input…</p>';
+    return;
+  }
+  const primary = currentResults.find((r) => r.system.id === primarySystemId) || currentResults[0];
+  const total = primary.result.total, sid = primary.system.id;
+  const others = await collectTerms(sid, total, norm(currentText));
+  const uniqueCount = others.length;
+  const occ = others.reduce((s, h) => s + (h.c || 0), 0);
+  const obs = [];
+  obs.push('This input has value <strong>' + total + '</strong> under <strong>' + esc(primary.system.name) + '</strong>.');
+  if (uniqueCount > 0)
+    obs.push('The current corpus contains <strong>' + uniqueCount + '</strong> other unique term' +
+      (uniqueCount === 1 ? '' : 's') + ' with the same value' +
+      (occ > uniqueCount ? ' (' + occ + ' textual occurrences)' : '') + '.');
+  else obs.push('No other terms in the indexed corpus share this value under the selected system.');
+  obs.push('This represents numerical equivalence in the indexed corpus; it does not by itself establish a semantic, theological, historical, or causal relationship.');
+  aiContent.innerHTML = obs.map((o) => '<p>' + o + '</p>').join('') +
+    '<p class="disclaimer">Deterministic client-side analysis · not an oracle</p>';
+}
+
+function populateReverseSystems() {
+  reverseSystem.innerHTML = SYSTEMS.map((s) =>
+    '<option value="' + s.id + '">' + esc(s.short) + ' — ' + esc(s.name) + '</option>'
+  ).join('');
+}
+
+async function runReverseLookup() {
+  const val = parseInt(reverseValue.value, 10);
+  const sysId = reverseSystem.value;
+  if (isNaN(val) || val < 0) {
+    matchList.innerHTML = '<div class="empty-state">Enter a non-negative integer</div>';
+    return;
+  }
+  matchList.innerHTML = '<div class="empty-state">Searching…</div>';
+  try {
+    if (!towerManifest) await loadTowerManifest();
+    if (!towerManifest) {
+      matchList.innerHTML = '<div class="empty-state">Corpus manifest unavailable</div>';
+      return;
+    }
+    if (!systemInCorpus(sysId)) {
+      matchList.innerHTML = '<div class="empty-state">Requested system unavailable in corpus</div>';
+      return;
+    }
+    const result = await lookupSession.lookupValue(sysId, val, towerManifest);
+    if (result.outcome === LookupOutcome.FETCH_ERROR) {
+      matchList.innerHTML = '<div class="empty-state">Fetch failure — corpus artifact unavailable</div>';
+      return;
+    }
+    if (result.outcome === LookupOutcome.INVALID_ARTIFACT) {
+      matchList.innerHTML = '<div class="empty-state">Invalid corpus artifact JSON</div>';
+      return;
+    }
+    if (result.outcome === LookupOutcome.NO_MATCHES || !(result.hits || []).length) {
+      matchList.innerHTML = '<div class="empty-state">No matches for value ' + val + '</div>';
+      return;
+    }
+    const hits = result.hits || [];
+    matchList.innerHTML = hits.map((h) => {
+      const term = h.s || h.t || '';
+      const labels = provenanceLabels(h);
+      return '<div class="match-item" data-term="' + esc(term) + '"><div class="match-term" dir="' +
+        termDir(term) + '">' + esc(term) + '</div><div class="match-meta">' +
+        (h.c || 0) + ' occ' + (labels.length ? ' · ' + esc(labels.join('+')) : '') +
+        ((h.b || []).length ? ' · ' + esc((h.b || []).slice(0, 3).join(', ')) : '') +
+        '</div>' + (h.r && h.r[0] ? '<div class="match-refs">' + esc(h.r.slice(0, 3).join(', ')) + '</div>' : '') +
+        '</div>';
+    }).join('');
+    matchList.querySelectorAll('[data-term]').forEach((el) =>
+      el.addEventListener('click', () => loadTerm(el.dataset.term, sysId))
+    );
+  } catch (e) {
+    console.error('reverse lookup', e);
+    matchList.innerHTML = '<div class="empty-state">Lookup error</div>';
+  }
+}
+
+function wireInput() {
+  let t = null;
+  queryInput.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => runCalculation(queryInput.value), 180);
+  });
+  queryInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      clearTimeout(t);
+      runCalculation(queryInput.value);
+    }
+  });
+  if (reverseBtn) reverseBtn.addEventListener('click', () => runReverseLookup());
+  if (reverseValue) reverseValue.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') runReverseLookup();
+  });
+}
+
+async function init() {
+  populateReverseSystems();
+  wireInput();
+  await loadTowerManifest();
+  restoreState();
+  if (!queryInput.value)
+    resultsEl.innerHTML = '<div class="empty-state">Enter Latin, Hebrew, or Greek text</div>';
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
