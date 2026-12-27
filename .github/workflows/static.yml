@@ -35,6 +35,15 @@ jobs:
         with:
           workspaces: rust
 
+      - name: Build gematra CLI
+        working-directory: rust
+        run: cargo build -p gematra-cli --release
+
+      - name: Build production corpus (multi-source → Rust)
+        run: |
+          python3 scripts/corpus/build_pipeline.py \
+            --build-id "pages-${{ github.sha }}"
+
       - name: Build WASM engine
         working-directory: rust
         run: cargo build -p gematra-wasm --release --target wasm32-unknown-unknown
