@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Orchestrate corpus tower build via the Rust gematra CLI.
+"""Orchestrate corpus build via the Rust gematra CLI.
 
 Python responsibilities only:
-  - locate fixture segments and seed lexicon
+  - locate multi-source segments (preferred) and/or fixtures
+  - locate seed lexicon
   - invoke `gematra corpus build`
   - validate generated artifacts exist
   - no cipher tables, no numerical calculation, no competing normalization
+
+Production mode (`--require-sources`, or when --segments is given without
+--allow-fixtures-only): fails if no genuine source records are present.
 """
 from __future__ import annotations
 
@@ -20,14 +24,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIXTURES = ROOT / "corpus" / "fixtures" / "tower_segments.json"
+DEFAULT_MULTISOURCE = ROOT / "corpus" / "generated" / "multisource_segments.json"
 DEFAULT_SEED = ROOT / "data" / "seed" / "lexicon.json"
 DEFAULT_OUT = ROOT / "corpus" / "generated"
+
+GENUINE_KINDS = frozenset({"text", "local", "lexicon", "source"})
+FIXTURE_KINDS = frozenset({"fixture", "test", "seed"})
 
 
 def find_gematra() -> Path:
     candidates = [
         ROOT / "rust" / "target" / "release" / "gematra",
         ROOT / "rust" / "target" / "debug" / "gematra",
+        Path("/tmp/gematra-target/release/gematra"),
+        Path("/tmp/gematra-target/debug/gematra"),
         Path(shutil.which("gematra") or ""),
     ]
     for c in candidates:
@@ -39,44 +49,127 @@ def find_gematra() -> Path:
     )
 
 
-def load_fixtures(path: Path) -> list[dict]:
+def normalize_segment(raw: dict):
+    text = (
+        raw.get("text_original")
+        or raw.get("text")
+        or raw.get("normalized_text")
+        or ""
+    )
+    if not str(text).strip():
+        return None
+    kind = raw.get("kind") or "text"
+    source_id = raw.get("source_id") or ""
+    return {
+        "ref": raw.get("ref") or raw.get("id") or "",
+        "book": raw.get("book") or "",
+        "language": raw.get("language") or "",
+        "text": text,
+        "license": raw.get("license") or "",
+        "source_url": raw.get("sourceUrl") or raw.get("source_url") or "",
+        "kind": kind,
+        "notes": raw.get("notes")
+        or (f"source_id={source_id}" if source_id else ""),
+    }
+
+
+def load_segments(path: Path) -> list:
     raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        raise SystemExit(f"segments file must be a JSON array: {path}")
     out = []
-    for f in raw:
-        text = f.get("text_original") or f.get("text") or ""
-        if not text.strip():
+    for item in raw:
+        if not isinstance(item, dict):
             continue
-        out.append(
-            {
-                "ref": f.get("ref"),
-                "book": f.get("book"),
-                "language": f.get("language"),
-                "text": text,
-                "license": f.get("license"),
-                "source_url": f.get("sourceUrl") or f.get("source_url"),
-                "kind": f.get("kind") or "fixture",
-            }
-        )
+        seg = normalize_segment(item)
+        if seg:
+            out.append(seg)
     return out
+
+
+def classify_counts(segments: list) -> dict:
+    genuine = fixture = seed = other = 0
+    for s in segments:
+        k = (s.get("kind") or "text").lower()
+        if k == "seed":
+            seed += 1
+        elif k in FIXTURE_KINDS:
+            fixture += 1
+        elif k in GENUINE_KINDS or k not in FIXTURE_KINDS:
+            genuine += 1
+        else:
+            other += 1
+    return {
+        "total": len(segments),
+        "genuine": genuine,
+        "fixture": fixture,
+        "seed": seed,
+        "other": other,
+    }
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build corpus via Rust engine")
+    ap.add_argument("--segments", type=Path, default=None)
     ap.add_argument("--fixtures", type=Path, default=DEFAULT_FIXTURES)
     ap.add_argument("--seed", type=Path, default=DEFAULT_SEED)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--gematra", type=Path, default=None)
     ap.add_argument("--phrase-max", type=int, default=2)
     ap.add_argument("--build-id", type=str, default=None)
+    ap.add_argument("--require-sources", action="store_true", default=False)
+    ap.add_argument("--allow-fixtures-only", action="store_true")
     args = ap.parse_args()
 
-    gematra = args.gematra or find_gematra()
-    if not args.fixtures.is_file():
-        raise SystemExit(f"fixtures missing: {args.fixtures}")
-    if not args.seed.is_file():
-        raise SystemExit(f"seed lexicon missing: {args.seed}")
+    if args.require_sources and args.allow_fixtures_only:
+        print(
+            "FAIL: --require-sources and --allow-fixtures-only are mutually exclusive",
+            file=sys.stderr,
+        )
+        return 2
 
-    segments = load_fixtures(args.fixtures)
+    gematra = args.gematra or find_gematra()
+    if not args.seed.is_file():
+        print(f"FAIL: seed lexicon missing: {args.seed}", file=sys.stderr)
+        return 1
+
+    segments = []
+    input_label = ""
+    if args.segments is not None:
+        if not args.segments.is_file():
+            print(f"FAIL: segments file missing: {args.segments}", file=sys.stderr)
+            return 1
+        segments = load_segments(args.segments)
+        input_label = str(args.segments)
+    elif DEFAULT_MULTISOURCE.is_file() and not args.allow_fixtures_only:
+        segments = load_segments(DEFAULT_MULTISOURCE)
+        input_label = str(DEFAULT_MULTISOURCE)
+        print(f"using multi-source segments: {DEFAULT_MULTISOURCE}", file=sys.stderr)
+    else:
+        if not args.fixtures.is_file():
+            print(f"FAIL: fixtures missing: {args.fixtures}", file=sys.stderr)
+            return 1
+        segments = load_segments(args.fixtures)
+        input_label = str(args.fixtures)
+        print(f"using fixture segments: {args.fixtures}", file=sys.stderr)
+
+    if not segments:
+        print(f"FAIL: no segments loaded from {input_label}", file=sys.stderr)
+        return 1
+
+    counts = classify_counts(segments)
+    print(f"segment_counts={json.dumps(counts)}", file=sys.stderr)
+
+    require = args.require_sources or (
+        args.segments is not None and not args.allow_fixtures_only
+    )
+    if require and counts["genuine"] == 0:
+        print(
+            "FAIL: zero genuine source records; fixture-only production compilation is not allowed",
+            file=sys.stderr,
+        )
+        return 1
+
     tmp = tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", suffix=".json", delete=False
     )
@@ -109,22 +202,19 @@ def main() -> int:
     ]
     print("running:", " ".join(cmd), file=sys.stderr)
     proc = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        seg_path.unlink(missing_ok=True)
+    except Exception:
+        pass
+
     if proc.returncode != 0:
         sys.stderr.write(proc.stderr or proc.stdout or "build failed\n")
-        try:
-            seg_path.unlink(missing_ok=True)
-        except Exception:
-            pass
         return proc.returncode
     try:
         manifest = json.loads(proc.stdout)
     except json.JSONDecodeError:
-        sys.stderr.write(proc.stdout)
-        sys.stderr.write(proc.stderr)
-        try:
-            seg_path.unlink(missing_ok=True)
-        except Exception:
-            pass
+        sys.stderr.write(proc.stdout or "")
+        sys.stderr.write(proc.stderr or "")
         return 1
 
     required = [
@@ -135,15 +225,9 @@ def main() -> int:
     ]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
-        print("missing artifacts:", missing, file=sys.stderr)
-        try:
-            seg_path.unlink(missing_ok=True)
-        except Exception:
-            pass
+        print("FAIL: missing artifacts:", missing, file=sys.stderr)
         return 1
 
-    stats = manifest.get("stats") or {}
-    # Browser/lookup contract: required manifest fields
     for key in (
         "lowValuesUrl",
         "midValuesUrl",
@@ -156,45 +240,52 @@ def main() -> int:
         "engine_version",
     ):
         if key not in manifest:
-            print(f"manifest missing required field: {key}", file=sys.stderr)
-            try:
-                seg_path.unlink(missing_ok=True)
-            except Exception:
-                pass
+            print(f"FAIL: manifest missing required field: {key}", file=sys.stderr)
             return 1
     if not manifest.get("engine_version"):
-        print("manifest.engine_version empty — Rust engine stamp required", file=sys.stderr)
+        print("FAIL: manifest.engine_version empty", file=sys.stderr)
         return 1
 
     values_dir = args.out / "values"
     if not values_dir.is_dir():
-        print("missing values/ shard directory", file=sys.stderr)
+        print("FAIL: missing values/ shard directory", file=sys.stderr)
         return 1
     shards = list(values_dir.rglob("*.json"))
     if not shards:
-        print("no value shard files under values/", file=sys.stderr)
+        print("FAIL: no value shard files under values/", file=sys.stderr)
         return 1
 
-    build_meta = json.loads((args.out / "metadata" / "build.json").read_text(encoding="utf-8"))
+    build_meta = json.loads(
+        (args.out / "metadata" / "build.json").read_text(encoding="utf-8")
+    )
     if not build_meta.get("engine_version"):
-        print("metadata/build.json missing engine_version", file=sys.stderr)
+        print("FAIL: metadata/build.json missing engine_version", file=sys.stderr)
         return 1
+
+    build_meta["input_segments"] = input_label
+    build_meta["segment_counts"] = counts
+    build_meta["genuine_source_records"] = counts["genuine"]
+    (args.out / "metadata" / "build.json").write_text(
+        json.dumps(build_meta, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
 
     print(
-        f"OK tower={manifest.get('tower')} segments={stats.get('segments')} "
-        f"unique_terms={stats.get('unique_terms')} "
-        f"seed_terms={stats.get('seed_terms')} "
-        f"engine={manifest.get('engine_version')} "
-        f"shards={len(shards)}",
-        file=sys.stderr,
+        json.dumps(
+            {
+                "ok": True,
+                "buildId": manifest.get("buildId"),
+                "engine_version": manifest.get("engine_version"),
+                "stats": manifest.get("stats") or {},
+                "segment_counts": counts,
+                "shard_count": len(shards),
+                "input": input_label,
+            },
+            ensure_ascii=False,
+        )
     )
-    print(json.dumps(manifest, ensure_ascii=False, indent=2))
-    try:
-        seg_path.unlink(missing_ok=True)
-    except Exception:
-        pass
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
