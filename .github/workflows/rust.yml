@@ -115,11 +115,48 @@ jobs:
           fi
           grep -qi 'invalid normalization' /tmp/bad_norm_err.txt
 
-      - name: Corpus build via Rust CLI
+      - name: Multi-source ingestion
+        run: |
+          python3 scripts/corpus/build_multisource.py \
+            --segments-out corpus/generated/multisource_segments.json \
+            --manifest-out corpus/generated/multisource_manifest.json
+
+      - name: Corpus build via Rust CLI (multi-source, require genuine sources)
         run: |
           python3 scripts/corpus/build_with_rust.py \
             --gematra rust/target/release/gematra \
+            --segments corpus/generated/multisource_segments.json \
+            --require-sources \
             --build-id "ci-${{ github.run_id }}"
+
+      - name: Reject fixture-only production compile
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          raw = json.loads(Path("corpus/fixtures/tower_segments.json").read_text())
+          segs = []
+          for f in raw:
+              text = f.get("text_original") or f.get("text") or ""
+              if not str(text).strip():
+                  continue
+              segs.append({
+                  "ref": f.get("ref"), "book": f.get("book"), "language": f.get("language"),
+                  "text": text, "license": f.get("license"), "kind": "fixture",
+              })
+          Path("/tmp/fixture_segs.json").write_text(json.dumps(segs, ensure_ascii=False))
+          print(len(segs), "fixture segments")
+          PY
+          if python3 scripts/corpus/build_with_rust.py \
+              --gematra rust/target/release/gematra \
+              --segments /tmp/fixture_segs.json \
+              --out /tmp/fixture-only-out \
+              --require-sources; then
+            echo "expected failure for fixture-only + --require-sources" >&2
+            exit 1
+          fi
+          echo "fixture-only reject ok"
 
       - name: Exact acceptance verification
         run: python3 scripts/corpus/verify_acceptance.py
@@ -152,13 +189,11 @@ jobs:
           low=json.load(open('corpus/generated/values_low.json'))
           assert 'hebrew-standard' in low
           assert any(x.get('t')=='\u05d7\u05d9' for x in low['hebrew-standard'].get('18',[]))
-          # Every manifest-referenced relative pack must exist
           for key in ('lowValuesUrl', 'midValuesUrl'):
             url = m.get(key) or ''
             if url.startswith('./'):
               p = Path(url[2:])
               assert p.is_file(), f'missing {p} for {key}'
-          # Shard directory and at least the expected segment count
           values = Path('corpus/generated/values')
           assert values.is_dir()
           shards = list(values.rglob('*.json'))
