@@ -50,8 +50,14 @@ def main() -> int:
         for val, items in payload.items():
             ingest(sys_id, val, items, from_shard=True)
 
+    GENUINE = {"text", "local", "lexicon", "source"}
     seed_slots = {k for k, v in unique.items() if "seed" in v["kinds"]}
-    text_slots = {k for k, v in unique.items() if v["kinds"] & {"fixture", "text"}}
+    text_slots = {
+        k
+        for k, v in unique.items()
+        if v["kinds"] & ({"fixture", "test"} | GENUINE)
+    }
+    genuine_slots = {k for k, v in unique.items() if v["kinds"] & GENUINE}
     multi = sum(1 for v in unique.values() if len(v["kinds"]) > 1)
     occ = sum(v["c"] for v in unique.values())
 
@@ -60,8 +66,11 @@ def main() -> int:
         errors.append(f"unique_terms manifest={st.get('unique_terms')} actual={len(unique)}")
     if st.get("seed_terms") is not None and st.get("seed_terms") != len(seed_slots):
         errors.append(f"seed_terms manifest={st.get('seed_terms')} actual={len(seed_slots)}")
-    if st.get("source_terms") is not None and st.get("source_terms") != len(text_slots):
-        errors.append(f"source_terms manifest={st.get('source_terms')} actual={len(text_slots)}")
+    # source_terms now counts genuine source term slots only
+    if st.get("source_terms") is not None and st.get("source_terms") != len(genuine_slots):
+        errors.append(
+            f"source_terms manifest={st.get('source_terms')} actual={len(genuine_slots)}"
+        )
     if st.get("token_occurrences") is not None and st.get("token_occurrences") != occ:
         errors.append(f"token_occurrences manifest={st.get('token_occurrences')} actual={occ}")
     if st.get("multi_kind_terms") is not None and st.get("multi_kind_terms") != multi:
@@ -81,7 +90,7 @@ def main() -> int:
 
     print(f"unique={len(unique)} manifest={st.get('unique_terms')}")
     print(f"seed={len(seed_slots)} manifest={st.get('seed_terms')}")
-    print(f"text={len(text_slots)} manifest={st.get('source_terms')}")
+    print(f"text_slots={len(text_slots)} genuine={len(genuine_slots)} manifest_source_terms={st.get('source_terms')}")
     print(f"multi={multi} manifest={st.get('multi_kind_terms')}")
     print(f"occ={occ} manifest={st.get('token_occurrences')}")
     print(f"shards={len(shard_files)} segments={st.get('segments')}")
