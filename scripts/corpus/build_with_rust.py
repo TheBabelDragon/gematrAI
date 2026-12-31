@@ -28,8 +28,11 @@ DEFAULT_MULTISOURCE = ROOT / "corpus" / "generated" / "multisource_segments.json
 DEFAULT_SEED = ROOT / "data" / "seed" / "lexicon.json"
 DEFAULT_OUT = ROOT / "corpus" / "generated"
 
+# Documented genuine source kinds only. Unknown kinds never satisfy --require-sources.
 GENUINE_KINDS = frozenset({"text", "local", "lexicon", "source"})
-FIXTURE_KINDS = frozenset({"fixture", "test", "seed"})
+FIXTURE_KINDS = frozenset({"fixture", "test"})
+SEED_KINDS = frozenset({"seed"})
+KNOWN_KINDS = GENUINE_KINDS | FIXTURE_KINDS | SEED_KINDS
 
 
 def find_gematra() -> Path:
@@ -88,23 +91,32 @@ def load_segments(path: Path) -> list:
 
 
 def classify_counts(segments: list) -> dict:
-    genuine = fixture = seed = other = 0
+    """Strict classification: only documented GENUINE_KINDS count as genuine.
+
+    Unknown kinds are reported separately and never satisfy --require-sources.
+    Default missing kind is treated as \"text\" (genuine) for backward-compatible
+    multi-source segments that omit kind.
+    """
+    genuine = fixture = seed = unknown = 0
+    unknown_kinds: dict[str, int] = {}
     for s in segments:
-        k = (s.get("kind") or "text").lower()
-        if k == "seed":
+        k = (s.get("kind") or "text").lower().strip()
+        if k in SEED_KINDS:
             seed += 1
         elif k in FIXTURE_KINDS:
             fixture += 1
-        elif k in GENUINE_KINDS or k not in FIXTURE_KINDS:
+        elif k in GENUINE_KINDS:
             genuine += 1
         else:
-            other += 1
+            unknown += 1
+            unknown_kinds[k] = unknown_kinds.get(k, 0) + 1
     return {
         "total": len(segments),
         "genuine": genuine,
         "fixture": fixture,
         "seed": seed,
-        "other": other,
+        "unknown": unknown,
+        "unknown_kinds": unknown_kinds,
     }
 
 
@@ -158,14 +170,21 @@ def main() -> int:
         return 1
 
     counts = classify_counts(segments)
-    print(f"segment_counts={json.dumps(counts)}", file=sys.stderr)
+    print(f"segment_counts={json.dumps(counts, ensure_ascii=False)}", file=sys.stderr)
+    if counts.get("unknown"):
+        print(
+            f"WARN: {counts['unknown']} segment(s) with unknown kind(s): "
+            f"{counts.get('unknown_kinds')}",
+            file=sys.stderr,
+        )
 
     require = args.require_sources or (
         args.segments is not None and not args.allow_fixtures_only
     )
     if require and counts["genuine"] == 0:
         print(
-            "FAIL: zero genuine source records; fixture-only production compilation is not allowed",
+            "FAIL: zero genuine source records; fixture-only / seed-only / "
+            "unknown-kind production compilation is not allowed",
             file=sys.stderr,
         )
         return 1
