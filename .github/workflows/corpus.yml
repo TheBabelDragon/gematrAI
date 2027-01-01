@@ -1,42 +1,60 @@
-name: Corpus Tower
+name: Corpus tower
+
 on:
   workflow_dispatch:
     inputs:
       torah_only:
-        description: "Torah only (faster) — reserved for full Sefaria export builds"
+        description: "Reserved for full Sefaria export path"
         required: false
         default: "false"
   schedule:
-    - cron: "0 6 * * 0"
-permissions:
-  contents: write
+    - cron: "0 6 * * 1"
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Tests
+
+      - name: Build gematra CLI
+        working-directory: rust
+        run: cargo build -p gematra-cli --release
+
+      - name: Unit tests (normalization / non-authoritative parity)
         run: python3 scripts/tests/test_corpus.py -v
-      - name: Build corpus tower (fixtures / available export)
+
+      - name: Full pipeline (ingest → Rust compile)
         run: |
-          python3 scripts/corpus/build_tower.py
+          python3 scripts/corpus/build_pipeline.py \
+            --build-id "scheduled-$(date -u +%Y%m%d)"
           if [ "${{ github.event.inputs.torah_only }}" = "true" ]; then
             echo "Note: --torah-only reserved until full Sefaria export path is wired."
           fi
+
       - name: Verify
         run: |
           test -f corpus/generated/manifest.json
           test -f corpus/generated/metadata/build.json
-          python3 -c "import json; m=json.load(open('corpus/generated/manifest.json')); print(m.get('stats',{})); assert m.get('stats',{}).get('unique_terms',0)>=0"
-      - name: Commit artifacts
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A corpus/generated
-          if git diff --staged --quiet; then echo "No changes"; else
-            git commit -m "chore: rebuild corpus tower ($(date -u +%Y-%m-%d))"
-            git push
-          fi
+          python3 scripts/corpus/verify_acceptance.py
+          python3 -c "
+          import json
+          m=json.load(open('corpus/generated/manifest.json'))
+          st=m.get('stats') or {}
+          print(st)
+          assert st.get('unique_terms',0) >= 50, st
+          assert m.get('engine_version'), 'missing engine_version — not a Rust build'
+          assert m.get('cipher_registry_version'), 'missing cipher_registry_version'
+          "

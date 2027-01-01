@@ -11,6 +11,15 @@ use crate::models::{
     CorpusBuildConfig, IndexItem, SegmentInput, CORPUS_SCHEMA_VERSION, TOWER_VERSION,
 };
 
+/// Documented genuine source kinds (must stay in sync with Python GENUINE_KINDS).
+fn is_genuine_kind(k: &str) -> bool {
+    matches!(k, "text" | "local" | "lexicon" | "source")
+}
+
+fn is_fixture_kind(k: &str) -> bool {
+    matches!(k, "fixture" | "test")
+}
+
 /// Full corpus build from segments → artifacts on disk.
 pub fn build_corpus(
     segments: &[SegmentInput],
@@ -28,12 +37,31 @@ pub fn build_corpus(
     let segment_count = segments.len() as u32;
     let mut source_inventory: Vec<String> = Vec::new();
     let mut kinds = BTreeSet::new();
+    let mut genuine_count = 0u32;
+    let mut fixture_count = 0u32;
+    let mut seed_count = 0u32;
+    let mut unknown_count = 0u32;
     for seg in segments {
-        kinds.insert(seg.kind_str().to_string());
+        let k = seg.kind_str().to_string();
+        kinds.insert(k.clone());
+        match k.as_str() {
+            "text" | "local" | "lexicon" | "source" => genuine_count += 1,
+            "fixture" | "test" => fixture_count += 1,
+            "seed" => seed_count += 1,
+            _ => unknown_count += 1,
+        }
     }
-    for k in kinds {
-        source_inventory.push(k);
+    for k in &kinds {
+        source_inventory.push(k.clone());
     }
+    // Derive scope from actual input kinds (never hardcode fixtures+seed).
+    let mut scope: Vec<String> = kinds.iter().cloned().collect();
+    scope.sort();
+    let source_label = if scope.is_empty() {
+        "empty".to_string()
+    } else {
+        scope.join("+")
+    };
 
     let mut by_sys_val: BTreeMap<String, BTreeMap<u32, BTreeMap<String, Agg>>> = BTreeMap::new();
     let mut books = BTreeSet::new();
@@ -95,6 +123,8 @@ pub fn build_corpus(
     let mut total_occ = 0u64;
     let mut seed_slots: BTreeSet<(String, String)> = BTreeSet::new();
     let mut text_slots: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut genuine_slots: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut fixture_slots: BTreeSet<(String, String)> = BTreeSet::new();
     let mut low_pack: BTreeMap<String, BTreeMap<String, Vec<IndexItem>>> = BTreeMap::new();
     let mut mid_pack: BTreeMap<String, BTreeMap<String, Vec<IndexItem>>> = BTreeMap::new();
 
@@ -112,8 +142,20 @@ pub fn build_corpus(
                 if agg.kinds.contains("seed") {
                     seed_slots.insert((sys.clone(), norm.clone()));
                 }
-                if agg.kinds.iter().any(|k| k == "fixture" || k == "text") {
+                // text_term_slots: fixture/test OR any genuine kind (independent of seed)
+                if agg
+                    .kinds
+                    .iter()
+                    .any(|k| is_fixture_kind(k) || is_genuine_kind(k))
+                {
                     text_slots.insert((sys.clone(), norm.clone()));
+                }
+                // source_terms / genuine_term_slots: genuine kinds only
+                if agg.kinds.iter().any(|k| is_genuine_kind(k)) {
+                    genuine_slots.insert((sys.clone(), norm.clone()));
+                }
+                if agg.kinds.iter().any(|k| is_fixture_kind(k)) {
+                    fixture_slots.insert((sys.clone(), norm.clone()));
                 }
                 let item = IndexItem {
                     t: norm.clone(),
@@ -229,9 +271,18 @@ pub fn build_corpus(
         "segments": segment_count,
         "seed_term_slots": seed_slots.len(),
         "text_term_slots": text_slots.len(),
-        "source_terms": text_slots.len(),
+        // source_terms = genuine source term slots only (excludes fixture-only and seed-only)
+        "source_terms": genuine_slots.len(),
+        "genuine_term_slots": genuine_slots.len(),
+        "fixture_term_slots": fixture_slots.len(),
         "seed_terms": seed_slots.len(),
         "multi_kind_terms": multi_kind_terms,
+        "segment_kind_counts": {
+            "genuine": genuine_count,
+            "fixture": fixture_count,
+            "seed": seed_count,
+            "unknown": unknown_count,
+        },
     });
 
     let manifest = serde_json::json!({
@@ -252,6 +303,8 @@ pub fn build_corpus(
         "cipher_registry_version": gematra_ciphers::CIPHER_REGISTRY_VERSION,
         "unicode_policy_version": UNICODE_POLICY_VERSION,
         "source_inventory": source_inventory,
+        "scope": scope,
+        "source": source_label,
     });
     fs::write(
         out_dir.join("manifest.json"),
@@ -262,8 +315,8 @@ pub fn build_corpus(
     let build_meta = serde_json::json!({
         "tower": TOWER_VERSION,
         "name": "gematrAI Corpus Tower",
-        "source": "fixtures+seed",
-        "scope": ["fixtures", "seed"],
+        "source": source_label,
+        "scope": scope,
         "build": build_id,
         "engine_version": ENGINE_VERSION,
         "cipher_registry_version": gematra_ciphers::CIPHER_REGISTRY_VERSION,
@@ -278,7 +331,16 @@ pub fn build_corpus(
             "books": book_list,
             "seed_term_slots": seed_slots.len(),
             "text_term_slots": text_slots.len(),
+            "source_terms": genuine_slots.len(),
+            "genuine_term_slots": genuine_slots.len(),
+            "fixture_term_slots": fixture_slots.len(),
             "multi_kind_terms": multi_kind_terms,
+            "segment_kind_counts": {
+                "genuine": genuine_count,
+                "fixture": fixture_count,
+                "seed": seed_count,
+                "unknown": unknown_count,
+            },
         },
         "disclaimer": manifest["disclaimer"],
     });

@@ -303,4 +303,25 @@ mod tests {
         assert_eq!(letter_value(SystemId::HebrewStandard, 'ם'), Some(40));
         assert_eq!(letter_value(SystemId::HebrewGadol, 'ם'), Some(600));
     }
+    #[test]
+    fn greek_precomposed_tonos_maps_to_base() {
+        // Precomposed ό must equal ο via NFD strip in letter_value
+        assert_eq!(letter_value(SystemId::GreekIsopsephy, 'ό'), Some(70));
+        assert_eq!(letter_value(SystemId::GreekIsopsephy, 'ο'), Some(70));
+        assert_eq!(letter_value(SystemId::GreekIsopsephy, 'ά'), Some(1));
+        assert_eq!(letter_value(SystemId::GreekIsopsephy, 'α'), Some(1));
+        assert_eq!(letter_value(SystemId::GreekIsopsephy, 'ώ'), Some(800));
+    }
+    #[test]
+    fn greek_final_sigma() {
+        assert_eq!(letter_value(SystemId::GreekIsopsephy, 'ς'), Some(200));
+        assert_eq!(letter_value(SystemId::GreekIsopsephy, 'σ'), Some(200));
+        assert_eq!(letter_value(SystemId::GreekIsopsephy, 'Σ'), Some(200));
+    }
+    #[test]
+    fn hebrew_katan_letterwise_root() {
+        // ש=300 → 3, not whole-word reduction
+        assert_eq!(letter_value(SystemId::HebrewKatan, 'ש'), Some(3));
+        assert_eq!(letter_value(SystemId::HebrewKatan, 'ו'), Some(6));
+    }
 }
