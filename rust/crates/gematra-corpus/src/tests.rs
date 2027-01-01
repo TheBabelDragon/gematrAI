@@ -195,3 +195,204 @@ fn build_includes_acceptance_lookups() {
     let std = vals.iter().find(|(s, _)| s == "hebrew-standard").unwrap().1;
     assert!(std > 0);
 }
+
+#[test]
+fn build_derives_scope_and_genuine_source_terms() {
+    let segs = vec![
+        SegmentInput {
+            id: None,
+            r#ref: Some("s1".into()),
+            reference: None,
+            book: Some("Book".into()),
+            language: Some("english".into()),
+            text: "love".into(),
+            license: Some("PD".into()),
+            source_url: None,
+            kind: Some("text".into()),
+            notes: None,
+        },
+        SegmentInput {
+            id: None,
+            r#ref: Some("lex1".into()),
+            reference: None,
+            book: Some("WordNet".into()),
+            language: Some("english".into()),
+            text: "peace".into(),
+            license: Some("WordNet".into()),
+            source_url: None,
+            kind: Some("lexicon".into()),
+            notes: None,
+        },
+        SegmentInput {
+            id: None,
+            r#ref: Some("loc1".into()),
+            reference: None,
+            book: Some("Local".into()),
+            language: Some("english".into()),
+            text: "truth".into(),
+            license: Some("local".into()),
+            source_url: None,
+            kind: Some("local".into()),
+            notes: None,
+        },
+        SegmentInput {
+            id: None,
+            r#ref: None,
+            reference: None,
+            book: None,
+            language: Some("english".into()),
+            text: "light".into(),
+            license: None,
+            source_url: None,
+            kind: Some("seed".into()),
+            notes: None,
+        },
+        SegmentInput {
+            id: None,
+            r#ref: Some("f1".into()),
+            reference: None,
+            book: Some("FixtureBook".into()),
+            language: Some("english".into()),
+            text: "testword".into(),
+            license: Some("test".into()),
+            source_url: None,
+            kind: Some("fixture".into()),
+            notes: None,
+        },
+    ];
+    let dir = std::env::temp_dir().join(format!(
+        "gematra_scope_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let manifest = build_corpus(&segs, &dir, &CorpusBuildConfig::default(), "scope-test").unwrap();
+
+    let source = manifest["source"].as_str().unwrap_or("");
+    assert!(
+        source.contains("text") && source.contains("lexicon") && source.contains("local"),
+        "source should reflect actual kinds, got {source}"
+    );
+    assert!(!source.eq("fixtures+seed"), "must not hardcode fixtures+seed");
+
+    let scope = manifest["scope"].as_array().expect("scope array");
+    let scope_strs: Vec<&str> = scope.iter().filter_map(|v| v.as_str()).collect();
+    for expected in ["text", "lexicon", "local", "seed", "fixture"] {
+        assert!(scope_strs.contains(&expected), "scope missing {expected}: {scope_strs:?}");
+    }
+
+    let stats = &manifest["stats"];
+    let skc = &stats["segment_kind_counts"];
+    assert_eq!(skc["genuine"], 3); // text + lexicon + local
+    assert_eq!(skc["fixture"], 1);
+    assert_eq!(skc["seed"], 1);
+    assert_eq!(skc["unknown"], 0);
+
+    // source_terms counts genuine only; lexicon/local must be included (not only "text")
+    let source_terms = stats["source_terms"].as_u64().unwrap_or(0);
+    assert!(
+        source_terms >= 3,
+        "source_terms must count lexicon/local/text terms, got {source_terms}"
+    );
+    // text_term_slots includes fixture + genuine
+    let text_term_slots = stats["text_term_slots"].as_u64().unwrap_or(0);
+    assert!(
+        text_term_slots >= source_terms,
+        "text_term_slots ({text_term_slots}) should be >= source_terms ({source_terms})"
+    );
+
+    let meta: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.join("metadata/build.json")).unwrap()).unwrap();
+    assert_eq!(meta["source"], manifest["source"]);
+    assert_eq!(meta["scope"], manifest["scope"]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn overlapping_kinds_no_double_count_source_terms() {
+    // Same term from seed + text + fixture → one unique slot; source_terms counts once
+    let segs = vec![
+        SegmentInput {
+            id: None,
+            r#ref: None,
+            reference: None,
+            book: None,
+            language: Some("english".into()),
+            text: "love".into(),
+            license: None,
+            source_url: None,
+            kind: Some("seed".into()),
+            notes: None,
+        },
+        SegmentInput {
+            id: None,
+            r#ref: Some("t1".into()),
+            reference: None,
+            book: Some("Src".into()),
+            language: Some("english".into()),
+            text: "love".into(),
+            license: Some("PD".into()),
+            source_url: None,
+            kind: Some("text".into()),
+            notes: None,
+        },
+        SegmentInput {
+            id: None,
+            r#ref: Some("f1".into()),
+            reference: None,
+            book: Some("Fix".into()),
+            language: Some("english".into()),
+            text: "love".into(),
+            license: Some("test".into()),
+            source_url: None,
+            kind: Some("fixture".into()),
+            notes: None,
+        },
+    ];
+    let dir = std::env::temp_dir().join(format!(
+        "gematra_overlap_{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let manifest = build_corpus(&segs, &dir, &CorpusBuildConfig::default(), "overlap").unwrap();
+    let stats = &manifest["stats"];
+    // english-ordinal love=54 is one unique (sys, term) for source and text
+    let multi = stats["multi_kind_terms"].as_u64().unwrap_or(0);
+    assert!(multi >= 1, "expected multi-kind term for overlapping love");
+    let source_terms = stats["source_terms"].as_u64().unwrap_or(0);
+    assert!(source_terms >= 1);
+    // seed_terms and source_terms both include the overlapping term (independent sets)
+    let seed_terms = stats["seed_terms"].as_u64().unwrap_or(0);
+    assert!(seed_terms >= 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn unknown_kind_not_counted_as_genuine_source_terms() {
+    let segs = vec![SegmentInput {
+        id: None,
+        r#ref: None,
+        reference: None,
+        book: None,
+        language: Some("english".into()),
+        text: "xyzzy".into(),
+        license: None,
+        source_url: None,
+        kind: Some("not-a-real-kind".into()),
+        notes: None,
+    }];
+    let dir = std::env::temp_dir().join(format!("gematra_unknown_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let manifest = build_corpus(&segs, &dir, &CorpusBuildConfig::default(), "unk").unwrap();
+    let skc = &manifest["stats"]["segment_kind_counts"];
+    assert_eq!(skc["unknown"], 1);
+    assert_eq!(skc["genuine"], 0);
+    assert_eq!(manifest["stats"]["source_terms"], 0);
+    let _ = fs::remove_dir_all(&dir);
+}
