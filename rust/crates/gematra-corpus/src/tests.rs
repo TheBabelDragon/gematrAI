@@ -277,12 +277,18 @@ fn build_derives_scope_and_genuine_source_terms() {
         source.contains("text") && source.contains("lexicon") && source.contains("local"),
         "source should reflect actual kinds, got {source}"
     );
-    assert!(!source.eq("fixtures+seed"), "must not hardcode fixtures+seed");
+    assert!(
+        !source.eq("fixtures+seed"),
+        "must not hardcode fixtures+seed"
+    );
 
     let scope = manifest["scope"].as_array().expect("scope array");
     let scope_strs: Vec<&str> = scope.iter().filter_map(|v| v.as_str()).collect();
     for expected in ["text", "lexicon", "local", "seed", "fixture"] {
-        assert!(scope_strs.contains(&expected), "scope missing {expected}: {scope_strs:?}");
+        assert!(
+            scope_strs.contains(&expected),
+            "scope missing {expected}: {scope_strs:?}"
+        );
     }
 
     let stats = &manifest["stats"];
@@ -306,7 +312,8 @@ fn build_derives_scope_and_genuine_source_terms() {
     );
 
     let meta: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(dir.join("metadata/build.json")).unwrap()).unwrap();
+        serde_json::from_str(&fs::read_to_string(dir.join("metadata/build.json")).unwrap())
+            .unwrap();
     assert_eq!(meta["source"], manifest["source"]);
     assert_eq!(meta["scope"], manifest["scope"]);
     let _ = fs::remove_dir_all(&dir);
@@ -353,10 +360,7 @@ fn overlapping_kinds_no_double_count_source_terms() {
             notes: None,
         },
     ];
-    let dir = std::env::temp_dir().join(format!(
-        "gematra_overlap_{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("gematra_overlap_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let manifest = build_corpus(&segs, &dir, &CorpusBuildConfig::default(), "overlap").unwrap();
