@@ -65,7 +65,12 @@ pub fn build_index(
                 if agg.kinds.contains("seed") {
                     seed_terms_set.insert(key.clone());
                 }
-                if agg.kinds.iter().any(|k| k == "fixture" || k == "text") {
+                if agg.kinds.iter().any(|k| {
+                    matches!(
+                        k.as_str(),
+                        "fixture" | "test" | "text" | "local" | "lexicon" | "source"
+                    )
+                }) {
                     text_terms_set.insert(key);
                 }
                 if agg.kinds.len() > 1 {
