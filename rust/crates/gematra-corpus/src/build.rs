@@ -143,7 +143,11 @@ pub fn build_corpus(
                     seed_slots.insert((sys.clone(), norm.clone()));
                 }
                 // text_term_slots: fixture/test OR any genuine kind (independent of seed)
-                if agg.kinds.iter().any(|k| is_fixture_kind(k) || is_genuine_kind(k)) {
+                if agg
+                    .kinds
+                    .iter()
+                    .any(|k| is_fixture_kind(k) || is_genuine_kind(k))
+                {
                     text_slots.insert((sys.clone(), norm.clone()));
                 }
                 // source_terms / genuine_term_slots: genuine kinds only
