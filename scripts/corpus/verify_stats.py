@@ -66,10 +66,14 @@ def main() -> int:
         errors.append(f"unique_terms manifest={st.get('unique_terms')} actual={len(unique)}")
     if st.get("seed_terms") is not None and st.get("seed_terms") != len(seed_slots):
         errors.append(f"seed_terms manifest={st.get('seed_terms')} actual={len(seed_slots)}")
-    # source_terms now counts genuine source term slots only
+    # source_terms = genuine source term slots only
     if st.get("source_terms") is not None and st.get("source_terms") != len(genuine_slots):
         errors.append(
             f"source_terms manifest={st.get('source_terms')} actual={len(genuine_slots)}"
+        )
+    if st.get("text_term_slots") is not None and st.get("text_term_slots") != len(text_slots):
+        errors.append(
+            f"text_term_slots manifest={st.get('text_term_slots')} actual={len(text_slots)}"
         )
     if st.get("token_occurrences") is not None and st.get("token_occurrences") != occ:
         errors.append(f"token_occurrences manifest={st.get('token_occurrences')} actual={occ}")
@@ -90,7 +94,10 @@ def main() -> int:
 
     print(f"unique={len(unique)} manifest={st.get('unique_terms')}")
     print(f"seed={len(seed_slots)} manifest={st.get('seed_terms')}")
-    print(f"text_slots={len(text_slots)} genuine={len(genuine_slots)} manifest_source_terms={st.get('source_terms')}")
+    print(
+        f"text_slots={len(text_slots)} manifest_text_term_slots={st.get('text_term_slots')} "
+        f"genuine={len(genuine_slots)} manifest_source_terms={st.get('source_terms')}"
+    )
     print(f"multi={multi} manifest={st.get('multi_kind_terms')}")
     print(f"occ={occ} manifest={st.get('token_occurrences')}")
     print(f"shards={len(shard_files)} segments={st.get('segments')}")
