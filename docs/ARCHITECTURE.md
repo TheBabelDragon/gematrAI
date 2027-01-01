@@ -77,3 +77,10 @@ WASM artifacts are produced by CI (`static.yml` and `rust.yml`) via
 - `engine_version` (gematra-core)
 - `cipher_registry_version` (gematra-ciphers)
 - `unicode_policy_version` (gematra-unicode)
+
+## BabelStack interop
+
+Cross-repository pipeline design (BabelPrime → Babel22 → gematrAI) lives in
+[BABELSTACK_PIPELINE.md](./BABELSTACK_PIPELINE.md). Classical gematria authority
+remains this engine; interchange uses **BabelStackTrace** v1
+(`docs/schemas/babelstack-trace-v1.schema.json`).

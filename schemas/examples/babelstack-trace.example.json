@@ -1,0 +1,44 @@
+{
+  "schema": "babelstack-trace",
+  "schema_version": "1",
+  "trace_id": "01example-triad-0-vhu-shalom-link",
+  "created_at": "2026-12-31T00:00:00Z",
+  "components": {
+    "babel22": {
+      "crate_version": "0.1.0",
+      "base22_version": "1"
+    },
+    "gematrai": {
+      "engine_version": "0.1.0",
+      "cipher_registry_version": "1",
+      "unicode_policy_version": "1"
+    }
+  },
+  "upstream": {
+    "kind": "none",
+    "notes": "Example only; no BabelPrime job attached."
+  },
+  "triad": {
+    "index": 0,
+    "text": "והו",
+    "row": 0,
+    "col": 0,
+    "lattice": "8x9"
+  },
+  "base22": {
+    "version": "1",
+    "encoded": "EXAMPLE_BASE22_PLACEHOLDER",
+    "payload_kind": "triad_text"
+  },
+  "calculation": {
+    "text": "והו",
+    "language_hint": "he",
+    "system_id": "hebrew-standard",
+    "total": 17,
+    "engine_version": "0.1.0",
+    "cipher_registry_version": "1",
+    "unicode_policy_version": "1"
+  },
+  "corpus_hits": [],
+  "disclaimer": "Numerical equivalence does not establish semantic, theological, historical, or causal relationships. Triad lattice simulation is a numerical experiment, not validated physics."
+}
