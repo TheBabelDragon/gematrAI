@@ -68,6 +68,7 @@ pub struct PhraseRecord {
     pub book: String,
     pub n: u32,
     pub kind: String,
+    pub license: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
