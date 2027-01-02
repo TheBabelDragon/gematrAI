@@ -1,1 +1,196 @@
-TO_BE_FILLED
+name: Rust engine
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "rust/**"
+      - "js/**"
+      - "app.js"
+      - "scripts/corpus/**"
+      - "data/seed/**"
+      - "corpus/**"
+      - "tests/browser/**"
+      - ".github/workflows/rust.yml"
+  pull_request:
+    paths:
+      - "rust/**"
+      - "js/**"
+      - "app.js"
+      - "scripts/corpus/**"
+      - "data/seed/**"
+      - "corpus/**"
+      - "tests/browser/**"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Format check
+        working-directory: rust
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        working-directory: rust
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test workspace
+        working-directory: rust
+        run: cargo test --workspace
+
+      - name: Build CLI
+        working-directory: rust
+        run: cargo build -p gematra-cli --release
+
+      - name: Run fixture suite via CLI
+        working-directory: rust
+        run: ./target/release/gematra fixtures
+
+      - name: Batch smoke (JSON array)
+        working-directory: rust
+        run: |
+          python3 -c 'import json,sys; json.dump([{"id":"t1","text":"שלום","systems":["hebrew-standard"]},{"id":"t2","text":"herro prease","systems":["english-ordinal"]}], sys.stdout)' \
+            | ./target/release/gematra batch --totals-only > /tmp/batch_out.json
+          python3 -c "
+          import json
+          d=json.load(open('/tmp/batch_out.json'))
+          assert d['result_count']==2, d
+          assert d['results'][0]['totals']['hebrew-standard']==376, d
+          assert d['results'][1]['totals']['english-ordinal']==128, d
+          print('json array smoke ok')
+          "
+
+      - name: Batch smoke (NDJSON)
+        working-directory: rust
+        run: |
+          python3 -c '
+          import json,sys
+          for row in [{"id":"1","text":"שלום","systems":["hebrew-standard"]},{"id":"2","text":"abc","systems":["english-ordinal"]}]:
+              print(json.dumps(row, ensure_ascii=False))
+          ' | ./target/release/gematra batch --totals-only > /tmp/ndjson_out.json
+          python3 -c "
+          import json
+          d=json.load(open('/tmp/ndjson_out.json'))
+          assert d['result_count']==2, d
+          assert d['results'][0]['totals']['hebrew-standard']==376, d
+          assert d['results'][1]['totals']['english-ordinal']==6, d
+          print('ndjson smoke ok')
+          "
+
+      - name: Reject invalid normalization
+        working-directory: rust
+        run: |
+          # CLI contract: --norm accepts only nfc|nfd|none (see gematra batch --help).
+          # Invalid values must fail closed with a non-zero exit and an explicit error.
+          set +e
+          echo '{"id":"t1","text":"x","systems":["hebrew-standard"]}' \
+            | ./target/release/gematra batch --totals-only --norm bogus >/tmp/bad.json 2>/tmp/bad.err
+          code=$?
+          set -e
+          test "$code" -ne 0
+          grep -qi 'invalid normalization' /tmp/bad.err
+          grep -qi 'nfc' /tmp/bad.err
+          if [ -s /tmp/bad.json ]; then
+            ! grep -q '"result_count"' /tmp/bad.json
+          fi
+          echo 'reject invalid normalization ok'
+
+      - name: Build WASM
+        working-directory: rust
+        run: |
+          cargo install wasm-pack --locked || cargo install wasm-pack
+          wasm-pack build crates/gematra-wasm --target web --out-dir ../../pkg --release
+          mkdir -p ../wasm
+          cp -f ../pkg/gematra_wasm.js ../pkg/gematra_wasm_bg.wasm ../wasm/ 2>/dev/null || \
+            cp -f ../pkg/*.js ../pkg/*.wasm ../wasm/
+          test -f ../wasm/gematra_wasm.js
+          test -f ../wasm/gematra_wasm_bg.wasm
+
+      - name: Multi-source ingestion (pinned snapshots, fail-closed)
+        run: |
+          python3 scripts/corpus/build_multisource.py
+          test -f corpus/generated/multisource_segments.json
+          test -f corpus/generated/multisource_manifest.json
+          python3 -c "
+          import json
+          s=json.load(open('corpus/generated/multisource_manifest.json'))
+          summary=s.get('summary') or s
+          assert summary.get('total_records',0)>0, summary
+          missing=summary.get('missing_snapshots') or []
+          assert not missing, missing
+          segs=json.load(open('corpus/generated/multisource_segments.json'))
+          assert len(segs)==summary.get('total_segments'), (len(segs), summary)
+          fixtures=[x for x in segs if (x.get('kind') or '').lower() in ('fixture','test')]
+          assert not fixtures, fixtures[:3]
+          print('multisource ok', summary.get('per_source') or summary)
+          "
+          cp corpus/generated/multisource_segments.json /tmp/ms_segs_a.json
+          cp corpus/generated/multisource_manifest.json /tmp/ms_man_a.json
+          python3 scripts/corpus/build_multisource.py
+          cmp /tmp/ms_segs_a.json corpus/generated/multisource_segments.json
+          cmp /tmp/ms_man_a.json corpus/generated/multisource_manifest.json
+          echo 'multisource deterministic ok'
+
+      - name: Corpus rebuild from multi-source + seed (require sources)
+        run: |
+          python3 scripts/corpus/build_with_rust.py \
+            --segments corpus/generated/multisource_segments.json \
+            --require-sources \
+            --out corpus/generated
+
+      - name: Exact acceptance verification
+        run: python3 scripts/corpus/verify_acceptance.py
+
+      - name: Independent artifact statistics
+        run: python3 scripts/corpus/verify_stats.py
+
+      - name: Node production lookup tests
+        run: node tests/browser/lookup.test.mjs
+
+      - name: Reverse lookup e2e (disk-fetch against Rust corpus)
+        run: node tests/browser/reverse_lookup_e2e.test.mjs
+
+      - name: Browser lookup simulation
+        run: python3 scripts/corpus/test_browser_lookup.py
+
+      - name: Artifact consistency
+        run: |
+          test -f corpus/generated/manifest.json
+          test -f corpus/generated/values_low.json
+          test -f corpus/generated/values_mid.json
+          test -f corpus/generated/metadata/build.json
+          python3 -c "
+          import json
+          m=json.load(open('corpus/generated/manifest.json'))
+          assert m.get('phrasesBase'), m
+          assert 'stats' in m
+          print('artifact consistency ok', m.get('buildId'))
+          "
+
+      - name: WASM parity
+        run: node tests/browser/wasm_parity.test.mjs
+
+      - name: Upload WASM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gematra-wasm
+          path: pkg/
