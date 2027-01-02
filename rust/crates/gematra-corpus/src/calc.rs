@@ -138,6 +138,7 @@ pub fn process_segment(
                         n: 2,
                         kind: kind.clone(),
                         license: license.clone(),
+                        source_url: source_url.clone(),
                     });
                 }
             }
