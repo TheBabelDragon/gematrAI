@@ -9,6 +9,7 @@ Failure policy:
   - default run requires every configured source available
   - --sources must list only known IDs; every requested source is validated
   - no generated artifacts are written after a failed ingestion
+  - fixture/test rows, empty production sources, missing/errored sources fail closed
 """
 from __future__ import annotations
 
@@ -108,6 +109,33 @@ def main() -> int:
         return 1
     if summary["total_records"] != len(result["segments"]):
         print("FAIL: summary total does not match segment list length", file=sys.stderr)
+        return 1
+    if summary["total_records"] == 0:
+        print("FAIL: empty production sources (zero records ingested)", file=sys.stderr)
+        return 1
+    if summary.get("missing_snapshots"):
+        print(
+            f"FAIL: missing snapshots: {summary['missing_snapshots']}",
+            file=sys.stderr,
+        )
+        return 1
+    if summary.get("errored_sources"):
+        print(
+            f"FAIL: errored sources: {summary['errored_sources']}",
+            file=sys.stderr,
+        )
+        return 1
+    fixtures = [
+        s
+        for s in result["segments"]
+        if str(s.get("kind") or "").lower() in ("fixture", "test")
+    ]
+    if fixtures:
+        print(
+            f"FAIL: {len(fixtures)} fixture/test record(s) in production ingestion; "
+            f"examples={[x.get('ref') for x in fixtures[:3]]}",
+            file=sys.stderr,
+        )
         return 1
 
     write_segments(result["segments"], args.segments_out)
