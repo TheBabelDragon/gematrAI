@@ -32,3 +32,6 @@ npm-debug.log*
 PLACEHOLDER
 *.bak
 *~
+
+# Rust
+rust/target/

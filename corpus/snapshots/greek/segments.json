@@ -8,14 +8,5 @@
     "license": "Public Domain",
     "attribution": "Pinned polytonic Greek sample",
     "kind": "text"
-  },
-  {
-    "ref": "Test EL logos",
-    "book": "Fixture",
-    "work": "Fixture",
-    "language": "el",
-    "text_original": "λόγος",
-    "license": "Public Domain",
-    "kind": "fixture"
   }
 ]

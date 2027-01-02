@@ -68,6 +68,9 @@ pub struct PhraseRecord {
     pub book: String,
     pub n: u32,
     pub kind: String,
+    pub license: String,
+    #[serde(default, rename = "sourceUrl")]
+    pub source_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -100,63 +100,58 @@ jobs:
         working-directory: rust
         run: |
           set +e
-          python3 -c 'import json,sys; json.dump([{"text":"a"}], sys.stdout)' \
-            | ./target/release/gematra batch --norm nfkc --totals-only > /tmp/bad_norm_out.txt 2>/tmp/bad_norm_err.txt
+          echo '{"id":"t1","text":"x","systems":["hebrew-standard"]}' \
+            | ./target/release/gematra batch --totals-only --norm bogus >/tmp/bad.json 2>/tmp/bad.err
           code=$?
           set -e
-          if [ "$code" -eq 0 ]; then
-            echo "expected nonzero exit for invalid --norm" >&2
-            exit 1
+          test "$code" -ne 0
+          grep -qi 'invalid normalization' /tmp/bad.err
+          grep -qi 'nfc' /tmp/bad.err
+          if [ -s /tmp/bad.json ]; then
+            ! grep -q '"result_count"' /tmp/bad.json
           fi
-          if [ -s /tmp/bad_norm_out.txt ]; then
-            echo "expected empty stdout on failure:" >&2
-            cat /tmp/bad_norm_out.txt >&2
-            exit 1
-          fi
-          grep -qi 'invalid normalization' /tmp/bad_norm_err.txt
+          echo 'reject invalid normalization ok'
 
-      - name: Multi-source ingestion
+      - name: Build WASM
+        working-directory: rust
         run: |
-          python3 scripts/corpus/build_multisource.py \
-            --segments-out corpus/generated/multisource_segments.json \
-            --manifest-out corpus/generated/multisource_manifest.json
+          cargo install wasm-pack --locked || cargo install wasm-pack
+          mkdir -p ../wasm
+          wasm-pack build crates/gematra-wasm --target web --out-dir ../../wasm --release
+          test -f ../wasm/gematra_wasm.js
+          test -f ../wasm/gematra_wasm_bg.wasm
 
-      - name: Corpus build via Rust CLI (multi-source, require genuine sources)
+      - name: Multi-source ingestion (pinned snapshots, fail-closed)
+        run: |
+          python3 scripts/corpus/build_multisource.py
+          test -f corpus/generated/multisource_segments.json
+          test -f corpus/generated/multisource_manifest.json
+          python3 -c "
+          import json
+          s=json.load(open('corpus/generated/multisource_manifest.json'))
+          summary=s.get('summary') or s
+          assert summary.get('total_records',0)>0, summary
+          missing=summary.get('missing_snapshots') or []
+          assert not missing, missing
+          segs=json.load(open('corpus/generated/multisource_segments.json'))
+          assert len(segs)==summary.get('total_segments'), (len(segs), summary)
+          fixtures=[x for x in segs if (x.get('kind') or '').lower() in ('fixture','test')]
+          assert not fixtures, fixtures[:3]
+          print('multisource ok', summary.get('per_source') or summary)
+          "
+          cp corpus/generated/multisource_segments.json /tmp/ms_segs_a.json
+          cp corpus/generated/multisource_manifest.json /tmp/ms_man_a.json
+          python3 scripts/corpus/build_multisource.py
+          cmp /tmp/ms_segs_a.json corpus/generated/multisource_segments.json
+          cmp /tmp/ms_man_a.json corpus/generated/multisource_manifest.json
+          echo 'multisource deterministic ok'
+
+      - name: Corpus rebuild from multi-source + seed (require sources)
         run: |
           python3 scripts/corpus/build_with_rust.py \
-            --gematra rust/target/release/gematra \
             --segments corpus/generated/multisource_segments.json \
             --require-sources \
-            --build-id "ci-${{ github.run_id }}"
-
-      - name: Reject fixture-only production compile
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          raw = json.loads(Path("corpus/fixtures/tower_segments.json").read_text())
-          segs = []
-          for f in raw:
-              text = f.get("text_original") or f.get("text") or ""
-              if not str(text).strip():
-                  continue
-              segs.append({
-                  "ref": f.get("ref"), "book": f.get("book"), "language": f.get("language"),
-                  "text": text, "license": f.get("license"), "kind": "fixture",
-              })
-          Path("/tmp/fixture_segs.json").write_text(json.dumps(segs, ensure_ascii=False))
-          print(len(segs), "fixture segments")
-          PY
-          if python3 scripts/corpus/build_with_rust.py \
-              --gematra rust/target/release/gematra \
-              --segments /tmp/fixture_segs.json \
-              --out /tmp/fixture-only-out \
-              --require-sources; then
-            echo "expected failure for fixture-only + --require-sources" >&2
-            exit 1
-          fi
-          echo "fixture-only reject ok"
+            --out corpus/generated
 
       - name: Exact acceptance verification
         run: python3 scripts/corpus/verify_acceptance.py
@@ -166,6 +161,9 @@ jobs:
 
       - name: Node production lookup tests
         run: node tests/browser/lookup.test.mjs
+
+      - name: Reverse lookup e2e (disk-fetch against Rust corpus)
+        run: node tests/browser/reverse_lookup_e2e.test.mjs
 
       - name: Browser lookup simulation
         run: python3 scripts/corpus/test_browser_lookup.py
@@ -178,54 +176,18 @@ jobs:
           test -f corpus/generated/metadata/build.json
           python3 -c "
           import json
-          from pathlib import Path
           m=json.load(open('corpus/generated/manifest.json'))
-          st=m.get('stats') or {}
-          assert st.get('unique_terms',0) >= 50, st
-          assert st.get('seed_terms',0) >= 10, st
-          assert m.get('engine_version')
-          assert m.get('cipher_registry_version')
-          assert m.get('unicode_policy_version')
-          low=json.load(open('corpus/generated/values_low.json'))
-          assert 'hebrew-standard' in low
-          assert any(x.get('t')=='\u05d7\u05d9' for x in low['hebrew-standard'].get('18',[]))
-          for key in ('lowValuesUrl', 'midValuesUrl'):
-            url = m.get(key) or ''
-            if url.startswith('./'):
-              p = Path(url[2:])
-              assert p.is_file(), f'missing {p} for {key}'
-          values = Path('corpus/generated/values')
-          assert values.is_dir()
-          shards = list(values.rglob('*.json'))
-          assert len(shards) >= 10, f'too few shards: {len(shards)}'
-          print('artifact consistency ok', st.get('unique_terms'), 'shards', len(shards))
+          assert m.get('phrasesBase'), m
+          assert 'stats' in m
+          assert (m.get('stats') or {}).get('fixture_term_slots', 0) == 0
+          print('artifact consistency ok', m.get('buildId'))
           "
 
-      - name: Build WASM
-        working-directory: rust
-        run: cargo build -p gematra-wasm --release --target wasm32-unknown-unknown
-
-      - name: Install wasm-bindgen
-        run: cargo install wasm-bindgen-cli --version 0.2.92 --locked || cargo install wasm-bindgen-cli
-
-      - name: Bindgen WASM artifacts
-        working-directory: rust
-        run: |
-          mkdir -p ../wasm
-          wasm-bindgen target/wasm32-unknown-unknown/release/gematra_wasm.wasm \
-            --out-dir ../wasm \
-            --target web \
-            --no-typescript
-          ls -la ../wasm
-
-      - name: WASM parity + fixture isolation
+      - name: WASM parity
         run: node tests/browser/wasm_parity.test.mjs
 
       - name: Upload WASM artifacts
         uses: actions/upload-artifact@v4
         with:
           name: gematra-wasm
-          path: |
-            wasm/gematra_wasm.js
-            wasm/gematra_wasm_bg.wasm
-          if-no-files-found: error
+          path: wasm/

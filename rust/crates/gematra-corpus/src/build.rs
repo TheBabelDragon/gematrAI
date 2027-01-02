@@ -54,7 +54,6 @@ pub fn build_corpus(
     for k in &kinds {
         source_inventory.push(k.clone());
     }
-    // Derive scope from actual input kinds (never hardcode fixtures+seed).
     let mut scope: Vec<String> = kinds.iter().cloned().collect();
     scope.sort();
     let source_label = if scope.is_empty() {
@@ -142,7 +141,6 @@ pub fn build_corpus(
                 if agg.kinds.contains("seed") {
                     seed_slots.insert((sys.clone(), norm.clone()));
                 }
-                // text_term_slots: fixture/test OR any genuine kind (independent of seed)
                 if agg
                     .kinds
                     .iter()
@@ -150,7 +148,6 @@ pub fn build_corpus(
                 {
                     text_slots.insert((sys.clone(), norm.clone()));
                 }
-                // source_terms / genuine_term_slots: genuine kinds only
                 if agg.kinds.iter().any(|k| is_genuine_kind(k)) {
                     genuine_slots.insert((sys.clone(), norm.clone()));
                 }
@@ -211,9 +208,24 @@ pub fn build_corpus(
             .push(serde_json::json!({
                 "t": row.normalized,
                 "s": row.surface,
+                "c": 1,
+                "r": if row.r#ref.is_empty() {
+                    serde_json::Value::Array(vec![])
+                } else {
+                    serde_json::json!([row.r#ref])
+                },
+                "b": if row.book.is_empty() {
+                    serde_json::Value::Array(vec![])
+                } else {
+                    serde_json::json!([row.book])
+                },
+                "lic": row.license,
+                "kind": row.kind,
+                "kinds": [row.kind.clone()],
+                "n": row.n,
                 "ref": row.r#ref,
                 "book": row.book,
-                "n": row.n,
+                "url": row.source_url,
             }));
     }
     for (sys, valmap) in &phrases_by_sys {
@@ -271,7 +283,6 @@ pub fn build_corpus(
         "segments": segment_count,
         "seed_term_slots": seed_slots.len(),
         "text_term_slots": text_slots.len(),
-        // source_terms = genuine source term slots only (excludes fixture-only and seed-only)
         "source_terms": genuine_slots.len(),
         "genuine_term_slots": genuine_slots.len(),
         "fixture_term_slots": fixture_slots.len(),

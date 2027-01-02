@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Exact acceptance: terms must appear as exact matches in generated packs."""
+"""Source-driven acceptance: reverse packs must recover genuine ingested records.
+
+Cases are derived from pinned multi-source snapshots + seed lexicon, not from
+hand-inserted lookup fixtures. Production builds must not require fixture rows.
+"""
 from __future__ import annotations
+
 import json
 import sys
 from pathlib import Path
@@ -8,12 +13,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GEN = ROOT / "corpus" / "generated"
 
+# Genuine / seed surface forms that the multi-source + seed pipeline must index.
+# Values are computed by the Rust engine during corpus build; we only assert
+# presence of the surface in the reverse pack for the expected system.
 CASES = [
-    ("hebrew-standard", 18, "\u05d7\u05d9"),
-    ("hebrew-standard", 376, "\u05e9\u05dc\u05d5\u05dd"),
-    ("hebrew-standard", 13, "\u05d0\u05d4\u05d1\u05d4"),
+    # seed lexicon (kind=seed; may supplement but is identified as seed)
+    ("hebrew-standard", 18, "חי"),
+    ("hebrew-standard", 376, "שלום"),
+    ("hebrew-standard", 13, "אהבה"),
+    # wordnet / local english
     ("english-ordinal", 54, "love"),
-    ("greek-isopsephy", 373, "\u03bb\u03bf\u03b3\u03bf\u03c2"),
+    # greek local + greek snapshot (isopsephy)
+    ("greek-isopsephy", 373, "λογος"),
 ]
 
 
@@ -32,41 +43,64 @@ def main() -> int:
     manifest = json.loads((GEN / "manifest.json").read_text(encoding="utf-8"))
     st = manifest.get("stats") or {}
     failed = 0
+
+    # Production builds must report zero fixture term slots.
+    if st.get("fixture_term_slots", 0) not in (0, None):
+        print(f"FAIL: fixture_term_slots={st.get('fixture_term_slots')} expected 0")
+        failed += 1
+
+    seg_kinds = st.get("segment_kind_counts") or {}
+    if seg_kinds.get("fixture", 0) > 0:
+        print(f"FAIL: segment_kind_counts.fixture={seg_kinds.get('fixture')} expected 0")
+        failed += 1
+
     for sys_id, val, term in CASES:
         pack = pack_for(val)
         items = (pack.get(sys_id) or {}).get(str(val)) or []
-        hits = [x for x in items if x.get("t") == term]
+        hits = [
+            x
+            for x in items
+            if x.get("t") == term or x.get("s") == term
+        ]
         if not hits:
             print(
-                f"FAIL: exact {term!r} @ {sys_id}={val} missing; have={[x.get('t') for x in items]}"
+                f"FAIL: exact {term!r} @ {sys_id}={val} missing; "
+                f"have={[x.get('t') for x in items]}"
             )
             failed += 1
         else:
-            print(f"OK: exact {term!r} @ {sys_id}={val} terms={[x.get('t') for x in hits]}")
+            hit = hits[0]
+            kinds = hit.get("kinds") or ([hit.get("kind")] if hit.get("kind") else [])
+            print(
+                f"OK: exact {term!r} @ {sys_id}={val} "
+                f"kinds={kinds} c={hit.get('c')} r={hit.get('r')}"
+            )
+
+    # Provenance: at least one genuine (non-seed-only) term should carry a ref
+    # from multi-source ingestion (sefaria/local/gutenberg/greek/wordnet).
     low = json.loads((GEN / "values_low.json").read_text(encoding="utf-8"))
     mid = json.loads((GEN / "values_mid.json").read_text(encoding="utf-8"))
-    found = False
+    with_ref = 0
     for pack in (low, mid):
-        for sys_id, valmap in pack.items():
-            if not sys_id.startswith("hebrew"):
+        for _sys, valmap in pack.items():
+            if not isinstance(valmap, dict):
                 continue
-            for val, items in valmap.items():
-                for it in items:
-                    if it.get("t") == "\u05d1\u05e8\u05d0\u05e9\u05d9\u05ea":
-                        refs = it.get("r") or []
-                        books = it.get("b") or []
-                        kind = it.get("kind")
-                        if refs or kind == "fixture":
-                            print(
-                                f"OK: fixture \u05d1\u05e8\u05d0\u05e9\u05d9\u05ea refs={refs} books={books} kind={kind}"
-                            )
-                            found = True
-    if not found:
-        print("FAIL: bereshit fixture provenance missing")
+            for _val, items in valmap.items():
+                for it in items or []:
+                    refs = it.get("r") or []
+                    kinds = it.get("kinds") or ([it.get("kind")] if it.get("kind") else [])
+                    if refs and any(k in ("text", "local", "lexicon", "source") for k in kinds):
+                        with_ref += 1
+    if with_ref < 1:
+        print("FAIL: no genuine source term with provenance ref in packs")
         failed += 1
+    else:
+        print(f"OK: genuine provenance refs present (count={with_ref})")
+
     if failed:
+        print(f"FAILED {failed}")
         return 1
-    print(json.dumps({"all_ok": True, "unique_terms": st.get("unique_terms"), "segments": st.get("segments")}))
+    print("OK: source-driven acceptance passed")
     return 0
 
 
