@@ -43,15 +43,5 @@
     "license": "Public Domain",
     "source_url": "",
     "kind": "fixture"
-  },
-  {
-    "ref": "lexicon:thirty-three",
-    "book": "English Lexicon",
-    "language": "english",
-    "text": "thirty three",
-    "license": "Public Domain",
-    "source_url": "",
-    "kind": "lexicon",
-    "notes": "genuine lexicon phrase"
   }
 ]
