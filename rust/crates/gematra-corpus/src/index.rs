@@ -94,9 +94,23 @@ pub fn build_index(
             .push(serde_json::json!({
                 "t": row.normalized,
                 "s": row.surface,
+                "c": 1,
+                "r": if row.r#ref.is_empty() {
+                    serde_json::Value::Array(vec![])
+                } else {
+                    serde_json::json!([row.r#ref])
+                },
+                "b": if row.book.is_empty() {
+                    serde_json::Value::Array(vec![])
+                } else {
+                    serde_json::json!([row.book])
+                },
+                "lic": row.license,
+                "kind": row.kind,
+                "kinds": [row.kind],
+                "n": row.n,
                 "ref": row.r#ref,
                 "book": row.book,
-                "n": row.n,
             }));
     }
 
