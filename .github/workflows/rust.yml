@@ -99,8 +99,6 @@ jobs:
       - name: Reject invalid normalization
         working-directory: rust
         run: |
-          # CLI contract: --norm accepts only nfc|nfd|none (see gematra batch --help).
-          # Invalid values must fail closed with a non-zero exit and an explicit error.
           set +e
           echo '{"id":"t1","text":"x","systems":["hebrew-standard"]}' \
             | ./target/release/gematra batch --totals-only --norm bogus >/tmp/bad.json 2>/tmp/bad.err
@@ -118,10 +116,8 @@ jobs:
         working-directory: rust
         run: |
           cargo install wasm-pack --locked || cargo install wasm-pack
-          wasm-pack build crates/gematra-wasm --target web --out-dir ../../pkg --release
           mkdir -p ../wasm
-          cp -f ../pkg/gematra_wasm.js ../pkg/gematra_wasm_bg.wasm ../wasm/ 2>/dev/null || \
-            cp -f ../pkg/*.js ../pkg/*.wasm ../wasm/
+          wasm-pack build crates/gematra-wasm --target web --out-dir ../../wasm --release
           test -f ../wasm/gematra_wasm.js
           test -f ../wasm/gematra_wasm_bg.wasm
 
@@ -183,6 +179,7 @@ jobs:
           m=json.load(open('corpus/generated/manifest.json'))
           assert m.get('phrasesBase'), m
           assert 'stats' in m
+          assert (m.get('stats') or {}).get('fixture_term_slots', 0) == 0
           print('artifact consistency ok', m.get('buildId'))
           "
 
@@ -193,4 +190,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: gematra-wasm
-          path: pkg/
+          path: wasm/
