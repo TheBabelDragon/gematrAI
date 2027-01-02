@@ -153,6 +153,19 @@ def main() -> int:
             return 1
         segments = load_segments(args.segments)
         input_label = str(args.segments)
+    elif args.require_sources:
+        # Production path: never silently fall back to fixtures.
+        if not DEFAULT_MULTISOURCE.is_file():
+            print(
+                "FAIL: --require-sources needs multi-source segments at "
+                f"{DEFAULT_MULTISOURCE} (run build_multisource.py first) "
+                "or pass --segments explicitly",
+                file=sys.stderr,
+            )
+            return 1
+        segments = load_segments(DEFAULT_MULTISOURCE)
+        input_label = str(DEFAULT_MULTISOURCE)
+        print(f"using multi-source segments: {DEFAULT_MULTISOURCE}", file=sys.stderr)
     elif DEFAULT_MULTISOURCE.is_file() and not args.allow_fixtures_only:
         segments = load_segments(DEFAULT_MULTISOURCE)
         input_label = str(DEFAULT_MULTISOURCE)
@@ -185,6 +198,13 @@ def main() -> int:
         print(
             "FAIL: zero genuine source records; fixture-only / seed-only / "
             "unknown-kind production compilation is not allowed",
+            file=sys.stderr,
+        )
+        return 1
+    if require and counts["fixture"] > 0:
+        print(
+            f"FAIL: {counts['fixture']} fixture record(s) present under "
+            "--require-sources; zero fixture records may enter production build",
             file=sys.stderr,
         )
         return 1
