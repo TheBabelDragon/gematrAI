@@ -6,7 +6,7 @@
     "text": "בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים אֵ֥ת הַשָּׁמַ֖יִם וְאֵ֥ת הָאָֽרֶץ׃",
     "license": "Public Domain",
     "source_url": "https://www.sefaria.org/Genesis.1.1",
-    "kind": "text"
+    "kind": "fixture"
   },
   {
     "ref": "Genesis 1:2",
@@ -15,7 +15,7 @@
     "text": "וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ וְחֹ֖שֶׁךְ עַל־פְּנֵ֣י תְה֑וֹם וְר֣וּחַ אֱלֹהִ֔ים מְרַחֶ֖פֶת עַל־פְּנֵ֥י הַמָּֽיִם׃",
     "license": "Public Domain",
     "source_url": "https://www.sefaria.org/Genesis.1.2",
-    "kind": "text"
+    "kind": "fixture"
   },
   {
     "ref": "Genesis 1:1-repeat",
@@ -24,7 +24,7 @@
     "text": "בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים אֵ֥ת הַשָּׁמַ֖יִם וְאֵ֥ת הָאָֽרֶץ׃",
     "license": "Public Domain",
     "source_url": "https://www.sefaria.org/Genesis.1.1",
-    "kind": "text"
+    "kind": "fixture"
   },
   {
     "ref": "Test EN 1",
@@ -33,7 +33,7 @@
     "text": "love light",
     "license": "Public Domain",
     "source_url": "",
-    "kind": "text"
+    "kind": "fixture"
   },
   {
     "ref": "Test EL 1",
@@ -42,7 +42,7 @@
     "text": "λόγος",
     "license": "Public Domain",
     "source_url": "",
-    "kind": "text"
+    "kind": "fixture"
   },
   {
     "ref": "lexicon:thirty-three",

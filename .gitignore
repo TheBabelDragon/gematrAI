@@ -35,4 +35,3 @@ PLACEHOLDER
 
 # Rust
 rust/target/
-rust/Cargo.lock
