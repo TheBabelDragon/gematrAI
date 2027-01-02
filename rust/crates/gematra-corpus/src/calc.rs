@@ -137,6 +137,7 @@ pub fn process_segment(
                         book: book.clone(),
                         n: 2,
                         kind: kind.clone(),
+                        license: license.clone(),
                     });
                 }
             }
