@@ -15,9 +15,7 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "he"
-      ],
+      "languages": ["he"],
       "license": "Public Domain (Tanach text-only exports) / source-specific",
       "name": "Sefaria",
       "record_count": 3,
@@ -32,9 +30,7 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "en"
-      ],
+      "languages": ["en"],
       "license": "WordNet 3.0 License (Princeton University) — see LICENSE in snapshot",
       "name": "WordNet",
       "record_count": 5,
@@ -49,9 +45,7 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "en"
-      ],
+      "languages": ["en"],
       "license": "Public Domain (US) — verify each work; see snapshot metadata",
       "name": "Project Gutenberg",
       "record_count": 2,
@@ -66,12 +60,10 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "el"
-      ],
+      "languages": ["el"],
       "license": "Public Domain / source-specific — see snapshot metadata",
       "name": "Greek corpus",
-      "record_count": 2,
+      "record_count": 1,
       "rejected": [],
       "rejected_count": 0,
       "source_id": "greek",
@@ -83,14 +75,10 @@
       "available": true,
       "duplicates_reported_globally": 0,
       "error": "",
-      "languages": [
-        "el",
-        "en",
-        "he"
-      ],
-      "license": "As declared per record (user-supplied)",
+      "languages": ["he", "el", "en"],
+      "license": "As declared per import",
       "name": "Local corpus",
-      "record_count": 5,
+      "record_count": 4,
       "rejected": [],
       "rejected_count": 0,
       "source_id": "local",
@@ -103,15 +91,15 @@
     "exhaustive": false,
     "missing_snapshots": [],
     "per_source": {
-      "greek": 2,
+      "greek": 1,
       "gutenberg": 2,
-      "local": 5,
+      "local": 4,
       "sefaria": 3,
       "wordnet": 5
     },
     "record_version": "1.1",
     "rejected_total": 0,
-    "total_records": 17,
-    "total_segments": 17
+    "total_records": 15,
+    "total_segments": 15
   }
 }

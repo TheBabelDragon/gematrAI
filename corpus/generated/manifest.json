@@ -1,6 +1,6 @@
 {
   "bucketSize": 100,
-  "buildId": "20270102T022054Z",
+  "buildId": "20270102Tsource-reconnect",
   "cipher_registry_version": "1",
   "corpusSchemaVersion": "1",
   "disclaimer": "Gematria values are computed by the Rust gematrAI engine from selected text segments and seed lexicon. Numerical equivalence does not establish semantic, theological, historical, or causal relationships.",
